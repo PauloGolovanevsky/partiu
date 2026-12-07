@@ -1,0 +1,12 @@
+{
+  "name": "partiu",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "dev:web": "pnpm --filter @partiu/web dev",
+    "build:web": "pnpm --filter @partiu/web build",
+    "dev:mobile": "pnpm --filter @partiu/mobile start",
+    "typecheck": "pnpm -r typecheck"
+  }
+}

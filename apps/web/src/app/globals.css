@@ -1,0 +1,182 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-quadra: #0f5b45;
+  --color-quadra-escuro: #0a4434;
+  --color-quadra-claro: #dcebe4;
+  --color-faixa: #f5c518;
+  --color-asfalto: #22272b;
+  --color-concreto: #eef1ee;
+  --color-papel: #ffffff;
+  --color-meio-fio: #5e6a66;
+  --color-linha: #d5dbd6;
+  --color-alerta: #b3261e;
+
+  --font-sans: 'Barlow', system-ui, sans-serif;
+  --font-display: 'Barlow Condensed', 'Barlow', system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    color: var(--color-asfalto);
+    background: var(--color-concreto);
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    font-size: 1.0625rem;
+    line-height: 1.55;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 700;
+    line-height: 1.05;
+    letter-spacing: -0.005em;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-faixa);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 999px;
+    padding: 0.65rem 1.25rem;
+    font-weight: 600;
+    line-height: 1.2;
+    transition: background-color 120ms, color 120ms, border-color 120ms;
+    white-space: nowrap;
+  }
+  .btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  .btn-primary {
+    background: var(--color-quadra);
+    color: white;
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: var(--color-quadra-escuro);
+  }
+  .btn-faixa {
+    background: var(--color-faixa);
+    color: var(--color-asfalto);
+  }
+  .btn-faixa:hover:not(:disabled) {
+    background: #e2b40c;
+  }
+  .btn-ghost {
+    border: 1.5px solid var(--color-linha);
+    background: var(--color-papel);
+    color: var(--color-asfalto);
+  }
+  .btn-ghost:hover:not(:disabled) {
+    border-color: var(--color-asfalto);
+  }
+  .btn-sm {
+    padding: 0.4rem 0.85rem;
+    font-size: 0.9rem;
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+  .field > span {
+    font-weight: 600;
+    font-size: 0.95rem;
+  }
+  .field small {
+    color: var(--color-meio-fio);
+    font-size: 0.85rem;
+  }
+  .input {
+    width: 100%;
+    border: 1.5px solid var(--color-linha);
+    background: var(--color-papel);
+    border-radius: 10px;
+    padding: 0.6rem 0.8rem;
+    font: inherit;
+  }
+  .input:focus {
+    outline: none;
+    border-color: var(--color-quadra);
+    box-shadow: 0 0 0 3px var(--color-quadra-claro);
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    border-radius: 999px;
+    border: 1.5px solid var(--color-linha);
+    background: var(--color-papel);
+    padding: 0.3rem 0.8rem;
+    font-size: 0.92rem;
+    font-weight: 500;
+  }
+  .chip[aria-pressed='true'] {
+    background: var(--color-asfalto);
+    border-color: var(--color-asfalto);
+    color: white;
+  }
+
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 6px;
+    background: var(--color-concreto);
+    padding: 0.1rem 0.5rem;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--color-meio-fio);
+  }
+
+  .panel {
+    background: var(--color-papel);
+    border-radius: 16px;
+    border: 1px solid var(--color-linha);
+  }
+
+  /* Quadro de saídas: a peça de assinatura do Partiu */
+  .board {
+    background: var(--color-asfalto);
+    color: #f4f6f4;
+    border-radius: 14px;
+    font-family: var(--font-display);
+  }
+  .board-row {
+    display: grid;
+    grid-template-columns: 4.5rem 1fr auto;
+    gap: 1rem;
+    align-items: baseline;
+    padding: 0.7rem 1.1rem;
+    border-top: 1px solid #343a3f;
+  }
+  .board-time {
+    color: var(--color-faixa);
+    font-size: 1.6rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.leaflet-container {
+  font-family: var(--font-sans);
+}
