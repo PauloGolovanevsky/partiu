@@ -8,3 +8,7 @@ dist
 apps/mobile/ios
 apps/mobile/android
 .vercel
+*.tsbuildinfo
+next-env.d.ts.bak
+pnpm-lock.yaml
+apps/mobile/assets/icon.png

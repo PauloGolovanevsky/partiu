@@ -6,11 +6,9 @@
     "version": "0.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
-    "icon": "./assets/icon.png",
     "splash": {
-      "image": "./assets/icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#0f5b45"
+      "backgroundColor": "#0b8457"
     },
     "ios": {
       "bundleIdentifier": "app.partiu",
@@ -23,10 +21,6 @@
     },
     "android": {
       "package": "app.partiu",
-      "adaptiveIcon": {
-        "foregroundImage": "./assets/icon.png",
-        "backgroundColor": "#0f5b45"
-      },
       "permissions": [
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION"
