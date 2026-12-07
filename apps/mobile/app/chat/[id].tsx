@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, TextInput, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { FlatList, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
 import { getMessages, sendMessage, subscribeMessages, type MessageWithAuthor } from '@partiu/shared';
 import { supabase } from '../../src/lib/supabase';
 import { useAuth } from '../../src/lib/auth';
@@ -25,7 +25,7 @@ export default function ChatScreen() {
     const ch = subscribeMessages(supabase, id, async (m) => {
       let author = m.user_id ? authors.current.get(m.user_id) ?? null : null;
       if (!author && m.user_id) {
-        const { data } = await supabase.from('profiles').select('id, full_name, avatar_url').eq('id', m.user_id).maybeSingle();
+        const { data } = await supabase.from('profiles').select('id, full_name, avatar_url, username').eq('id', m.user_id).maybeSingle();
         author = data;
         if (data) authors.current.set(data.id, data);
       }
@@ -56,7 +56,11 @@ export default function ChatScreen() {
           const mine = m.user_id === user?.id;
           return (
             <View style={{ flexDirection: mine ? 'row-reverse' : 'row', gap: 8, maxWidth: '85%', alignSelf: mine ? 'flex-end' : 'flex-start' }}>
-              {!mine && <Avatar name={m.author?.full_name ?? '?'} url={m.author?.avatar_url} size={30} />}
+              {!mine && (
+                <Pressable accessibilityLabel={`Perfil de ${m.author?.full_name ?? 'atleta'}`} onPress={() => m.author?.username && router.push(`/u/${m.author.username}`)}>
+                  <Avatar name={m.author?.full_name ?? '?'} url={m.author?.avatar_url} size={30} />
+                </Pressable>
+              )}
               <View style={{ backgroundColor: mine ? colors.quadra : colors.papel, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8 }}>
                 {!mine && (
                   <Txt weight="semibold" style={{ fontSize: 13 }}>

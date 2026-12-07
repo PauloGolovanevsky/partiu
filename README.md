@@ -9,7 +9,7 @@ as presenças, sem abandonar o grupo de WhatsApp.
 
 ```
 apps/web        Next.js 15 (App Router) + Tailwind 4  → site e painel do organizador
-apps/mobile     Expo SDK 58 (expo-router)             → app iOS e Android
+apps/mobile     Expo SDK 58 (expo-router)             → app iOS e Android (onboarding em 5 etapas, abas Início/Explorar/Criar/Grupos/Você)
 packages/shared Tipos do banco, validações (zod), formatação e camada de API usada pelos dois apps
 supabase/       Migrations SQL (Postgres + PostGIS + RLS) e seed de demonstração
 ```
@@ -50,6 +50,35 @@ update public.groups set verified = true where id = '<group_id>';
 
 Para reproduzir o banco em outro projeto: aplique `supabase/migrations/*.sql` em ordem (ou `supabase db push`) e, se quiser os exemplos, rode `supabase/seed_demo.sql`.
 
+## Login e cadastro
+
+| Método | Web | App |
+|---|---|---|
+| Google | OAuth (redirect) | Navegador seguro do sistema + PKCE (funciona no Expo Go e em produção) |
+| Apple | OAuth (redirect) | Nativo no iOS (`expo-apple-authentication`); pelo navegador no Android |
+| E-mail + senha | ✓ | ✓ (mínimo 8 caracteres) |
+| Código de 6 dígitos por e-mail (sem senha) | ✓ | ✓ |
+| Recuperar senha | ✓ | ✓ |
+
+Na App Store, quem oferece login com Google precisa oferecer também uma opção equivalente com foco em privacidade; o "Entrar com Apple" cumpre essa exigência (diretriz 4.8).
+
+### Configuração necessária no Supabase (painel → Authentication)
+1. **URL Configuration → Redirect URLs**: adicione `https://SEU-DOMINIO/auth/callback`, `http://localhost:3000/auth/callback`, `partiu://auth/callback` e `exp://**` (Expo Go).
+2. **Providers → Google**: no Google Cloud Console crie um *OAuth Client ID* do tipo **Web application** com o redirect
+   `https://oiafsflyenaagsfxsill.supabase.co/auth/v1/callback`. Cole o Client ID e o Secret no Supabase e ative.
+3. **Providers → Apple**: na Apple Developer crie um *Services ID* com o mesmo redirect, gere a chave (.p8) e preencha no Supabase.
+   Para o login nativo no iOS, adicione também o bundle `app.partiu` em *Client IDs*.
+4. **Email Templates → Magic Link** e **Confirm signup**: inclua `{{ .Token }}` no corpo para enviar o código de 6 dígitos
+   (ex.: "Seu código do Partiu é {{ .Token }}"). Sem isso o e-mail traz só o link, que também funciona.
+5. **SMTP**: o envio padrão do Supabase tem limite baixo de e-mails por hora; para produção configure um SMTP próprio (Resend, SES, etc.).
+
+## Perfil do atleta
+Capa, foto, @, lema, pronomes, cidade, bio, meta atual, esportes (nível, desde quando, principal), rotina (dias e períodos),
+até 3 perguntas de personalidade, recordes e conquistas (tempo com ritmo calculado, distância, altimetria ou conquista livre,
+com prova, data e link de comprovação), galeria de até 12 fotos, troféus automáticos, estatísticas (treinos, semanas seguidas, grupos),
+links para Instagram e Strava e privacidade (perfil completo público ou só para quem divide grupo).
+Página pública em `/u/@username` (web) e `partiu://u/username` (app).
+
 ## Rodar localmente
 
 Requisitos: Node 20+ e pnpm 10.
@@ -58,6 +87,7 @@ Requisitos: Node 20+ e pnpm 10.
 pnpm install
 pnpm dev:web          # http://localhost:3000
 pnpm dev:mobile       # abre o Expo; leia o QR code com o app Expo Go
+                      # (Entrar com Apple nativo exige um development build: npx eas-cli build --profile development)
 ```
 
 A URL e a chave publicável do Supabase já vêm como padrão em `packages/shared/src/constants.ts`.

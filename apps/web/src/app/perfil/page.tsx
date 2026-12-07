@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { ROLE_LABELS, getMyGroups, getProfile, getProfileSports, listSports } from '@partiu/shared';
+import { ROLE_LABELS, getAthleteProfile, getMyGroups, getProfileById, listSports } from '@partiu/shared';
 import { supabaseServer } from '@/lib/supabase-server';
-import { ProfileForm } from './ProfileForm';
+import { ProfileEditor } from './ProfileEditor';
 
 export const metadata: Metadata = { title: 'Meu perfil' };
 
@@ -13,22 +13,24 @@ export default async function PerfilPage() {
     data: { user },
   } = await sb.auth.getUser();
   if (!user) redirect('/entrar?next=/perfil');
-  const [profile, groups, sports, mySports] = await Promise.all([
-    getProfile(sb, user.id),
-    getMyGroups(sb, user.id),
-    listSports(sb),
-    getProfileSports(sb, user.id),
-  ]);
+  const profile = await getProfileById(sb, user.id);
+  if (!profile) redirect('/entrar');
+  const [athlete, groups, sports] = await Promise.all([getAthleteProfile(sb, profile), getMyGroups(sb, user.id), listSports(sb)]);
 
   return (
-    <div className="mx-auto grid max-w-5xl gap-10 px-4 py-10 lg:grid-cols-[1fr_1.1fr]">
+    <div className="mx-auto grid max-w-6xl gap-10 px-4 py-10 lg:grid-cols-[1fr_340px]">
       <section>
-        <h1 className="text-5xl">Meu perfil</h1>
-        {profile && <ProfileForm profile={profile} email={user.email ?? ''} sports={sports} mySports={mySports} />}
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <h1 className="text-5xl">Meu perfil</h1>
+          <Link href={`/u/${profile.username}`} className="btn btn-ghost btn-sm">
+            Ver como os outros veem
+          </Link>
+        </div>
+        <ProfileEditor athlete={athlete} sports={sports} email={user.email ?? ''} />
       </section>
-      <section>
+      <aside>
         <div className="flex items-baseline justify-between">
-          <h2 className="text-4xl">Meus grupos</h2>
+          <h2 className="text-3xl">Meus grupos</h2>
           <Link href="/criar" className="font-semibold text-quadra">
             Criar grupo
           </Link>
@@ -53,7 +55,7 @@ export default async function PerfilPage() {
                     <span className="flex-1">
                       <span className="block font-semibold">{m.group.name}</span>
                       <span className="text-sm text-meio-fio">
-                        {m.status === 'pending' ? 'Aguardando aprovação' : ROLE_LABELS[m.role]} · {m.group.neighborhood || m.group.city}
+                        {m.status === 'pending' ? 'Aguardando aprovação' : ROLE_LABELS[m.role]}, {m.group.neighborhood || m.group.city}
                       </span>
                     </span>
                   </Link>
@@ -61,7 +63,7 @@ export default async function PerfilPage() {
               ),
           )}
         </ul>
-      </section>
+      </aside>
     </div>
   );
 }

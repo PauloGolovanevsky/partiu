@@ -12,6 +12,7 @@ import {
   formatTime,
   getGroupBySlug,
   getGroupWhatsapp,
+  getMembers,
   getMembership,
   getMyRsvps,
   getSchedules,
@@ -24,12 +25,13 @@ import {
   setRsvp,
   type GroupEvent,
   type GroupWithSport,
+  type MemberWithProfile,
   type RsvpStatus,
   type Schedule,
 } from '@partiu/shared';
 import { supabase } from '../../src/lib/supabase';
 import { useAuth } from '../../src/lib/auth';
-import { Button, Card, Chip, ErrorText, H, Tag, Txt } from '../../src/components/ui';
+import { Avatar, Button, Card, Chip, ErrorText, H, Tag, Txt } from '../../src/components/ui';
 import { colors } from '../../src/theme';
 
 type Membership = { role: 'owner' | 'admin' | 'member'; status: 'active' | 'pending' } | null;
@@ -44,6 +46,7 @@ export default function GroupScreen() {
   const [membership, setMembership] = useState<Membership>(null);
   const [rsvps, setRsvps] = useState<Record<string, RsvpStatus>>({});
   const [whatsapp, setWhatsapp] = useState<string | null>(null);
+  const [members, setMembers] = useState<MemberWithProfile[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -55,6 +58,7 @@ export default function GroupScreen() {
       const [sc, ev] = await Promise.all([getSchedules(supabase, group.id), getUpcomingEvents(supabase, group.id, 8)]);
       setSchedules(sc);
       setEvents(ev);
+      getMembers(supabase, group.id).then((m) => setMembers(m.filter((x) => x.status === 'active'))).catch(() => {});
       if (user) {
         const m = await getMembership(supabase, group.id, user.id);
         setMembership(m ? { role: m.role, status: m.status } : null);
@@ -216,6 +220,28 @@ export default function GroupScreen() {
             )}
           </Card>
           <ErrorText>{error}</ErrorText>
+
+          {members.length > 0 && (
+            <View style={{ gap: 8 }}>
+              <H size={26}>Quem treina aqui</H>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14 }}>
+                {members.slice(0, 30).map((m) => (
+                  <Pressable
+                    key={m.user_id}
+                    accessibilityRole="link"
+                    accessibilityLabel={`Perfil de ${m.profile?.full_name ?? 'atleta'}`}
+                    onPress={() => m.profile?.username && router.push(`/u/${m.profile.username}`)}
+                    style={{ alignItems: 'center', width: 64, gap: 4 }}
+                  >
+                    <Avatar name={m.profile?.full_name ?? '?'} url={m.profile?.avatar_url} size={52} />
+                    <Txt numberOfLines={1} style={{ fontSize: 12 }}>
+                      {m.profile?.full_name?.split(' ')[0] || 'Atleta'}
+                    </Txt>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            </View>
+          )}
 
           {!g.is_claimed && (
             <Card style={{ gap: 8, borderStyle: 'dashed', borderWidth: 2 }}>

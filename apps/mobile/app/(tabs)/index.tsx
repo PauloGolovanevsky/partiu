@@ -1,192 +1,95 @@
-import { useCallback, useEffect, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
-import { Link } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { Link, router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
-  DEFAULT_CENTER,
-  WEEKDAYS_SHORT,
-  friendlyError,
-  listSports,
+  formatRelativeDay,
+  getHomeFeed,
+  getWeekActivity,
   searchGroups,
+  setRsvp,
   type GroupSearchResult,
-  type Sport,
+  type ProfileStats,
 } from '@partiu/shared';
 import { supabase } from '../../src/lib/supabase';
-import { useLocation } from '../../src/lib/location';
-import { Chip, ErrorText, GroupCard, H, Txt, s } from '../../src/components/ui';
-import { GroupsMap } from '../../src/components/GroupsMap';
-import { colors, fonts } from '../../src/theme';
+import { useAuth } from '../../src/lib/auth';
+import { Avatar, Button, Divider, H, Section, Txt } from '../../src/components/ui';
+import { colors, fonts, radius } from '../../src/theme';
 
-type Departure = {
-  id: string;
-  starts_at: string;
-  going_count: number;
-  meeting_point: string | null;
-  group: { name: string; slug: string; neighborhood: string | null; city: string; sport: { emoji: string } | null } | null;
-};
+type FeedItem = Awaited<ReturnType<typeof getHomeFeed>>[number];
+const WEEK = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D']; // segunda → domingo
+const WEEK_JS = [1, 2, 3, 4, 5, 6, 0];
 
-const timeFmt = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
-const dayFmt = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', timeZone: 'America/Sao_Paulo' });
+function greeting() {
+  const h = new Date().getHours();
+  return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
+}
 
-export default function Explorar() {
-  const loc = useLocation();
-  const [sports, setSports] = useState<Sport[]>([]);
-  const [sport, setSport] = useState<string | null>(null);
-  const [query, setQuery] = useState('');
-  const [submitted, setSubmitted] = useState('');
-  const [beginner, setBeginner] = useState(false);
-  const [women, setWomen] = useState(false);
-  const [free, setFree] = useState(false);
-  const [weekday, setWeekday] = useState<number | null>(null);
-  const [view, setView] = useState<'lista' | 'mapa'>('lista');
-  const [results, setResults] = useState<GroupSearchResult[] | null>(null);
-  const [departures, setDepartures] = useState<Departure[]>([]);
-  const [error, setError] = useState('');
+/** Início: semana, próximo treino, agenda dos seus grupos e sugestões. */
+export default function Inicio() {
+  const { user, profile } = useAuth();
+  const [feed, setFeed] = useState<FeedItem[] | null>(null);
+  const [week, setWeek] = useState<number[]>([]);
+  const [stats, setStats] = useState<ProfileStats | null>(null);
+  const [suggested, setSuggested] = useState<GroupSearchResult[]>([]);
   const [refreshing, setRefreshing] = useState(false);
 
-  useEffect(() => {
-    listSports(supabase).then(setSports).catch(() => {});
-    loc.request();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   const load = useCallback(async () => {
-    setError('');
-    try {
-      const [r, d] = await Promise.all([
-        searchGroups(supabase, {
-          lat: loc.coords?.lat,
-          lng: loc.coords?.lng,
-          radiusKm: 30,
-          sport,
-          beginner,
-          womenOnly: women,
-          free,
-          weekday,
-          query: submitted,
-          limit: 60,
-        }),
-        supabase
-          .from('events')
-          .select('id, starts_at, going_count, meeting_point, group:groups!inner(name, slug, neighborhood, city, is_public, sport:sports(emoji))')
-          .eq('cancelled', false)
-          .eq('group.is_public', true)
-          .gte('starts_at', new Date().toISOString())
-          .order('starts_at')
-          .limit(5),
-      ]);
-      setResults(r);
-      setDepartures((d.data ?? []) as unknown as Departure[]);
-    } catch (e) {
-      setError(friendlyError((e as Error).message));
-      setResults([]);
-    }
-  }, [loc.coords, sport, beginner, women, free, weekday, submitted]);
+    if (!user) return;
+    const [f, w, st, sg] = await Promise.all([
+      getHomeFeed(supabase, user.id, 7).catch(() => []),
+      getWeekActivity(supabase, user.id).catch(() => []),
+      supabase.rpc('get_profile_stats', { p_user: user.id }).then((r) => r.data as unknown as ProfileStats),
+      searchGroups(supabase, { query: profile?.city ?? null, limit: 10 }).catch(() => []),
+    ]);
+    setFeed(f);
+    setWeek(w);
+    setStats(st);
+    const mineIds = new Set(f.map((x) => x.group_id));
+    setSuggested(sg.filter((g) => g.is_claimed && !mineIds.has(g.id)).slice(0, 6));
+  }, [user, profile?.city]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  const header = (
-    <View style={{ gap: 14, paddingBottom: 12 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}>
-        <Text style={{ fontFamily: fonts.displayHeavy, fontSize: 34, color: colors.asfalto }}>Partiu</Text>
-        <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.faixa, marginBottom: 10 }} />
-      </View>
-      <H size={32}>Tem gente treinando perto de você.</H>
-
-      {departures.length > 0 && (
-        <View style={{ backgroundColor: colors.asfalto, borderRadius: 14, overflow: 'hidden' }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 14 }}>
-            <H size={22} light>
-              Próximas saídas
-            </H>
-            <Txt style={{ color: 'rgba(255,255,255,0.6)', fontSize: 13 }}>ao vivo</Txt>
-          </View>
-          {departures.map((d) => (
-            <Link key={d.id} href={`/g/${d.group?.slug}`} asChild>
-              <Pressable style={{ flexDirection: 'row', gap: 12, paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.asfaltoLinha }}>
-                <View style={{ width: 62 }}>
-                  <Text style={{ fontFamily: fonts.display, fontSize: 24, color: colors.faixa }}>{timeFmt.format(new Date(d.starts_at))}</Text>
-                  <Txt style={{ color: 'rgba(255,255,255,0.5)', fontSize: 12, lineHeight: 14 }}>{dayFmt.format(new Date(d.starts_at)).replace('.', '')}</Txt>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text numberOfLines={1} style={{ fontFamily: fonts.display, fontSize: 19, color: '#fff' }}>
-                    {d.group?.sport?.emoji} {d.group?.name}
-                  </Text>
-                  <Txt numberOfLines={1} style={{ color: 'rgba(255,255,255,0.6)', fontSize: 13 }}>
-                    {d.meeting_point || d.group?.neighborhood || d.group?.city}
-                  </Txt>
-                </View>
-              </Pressable>
-            </Link>
-          ))}
-        </View>
-      )}
-
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <TextInput
-          accessibilityLabel="Buscar por nome, bairro ou cidade"
-          placeholder="Nome, bairro ou cidade"
-          placeholderTextColor="#8a948f"
-          value={query}
-          onChangeText={setQuery}
-          onSubmitEditing={() => setSubmitted(query)}
-          returnKeyType="search"
-          style={[s.input, { flex: 1 }]}
-        />
-      </View>
-
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-        <Chip label="Todas" active={!sport} onPress={() => setSport(null)} />
-        {sports.map((sp) => (
-          <Chip key={sp.id} label={`${sp.emoji} ${sp.name}`} active={sport === sp.slug} onPress={() => setSport(sport === sp.slug ? null : sp.slug)} />
-        ))}
-      </ScrollView>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-        <Chip label="Aceita iniciantes" active={beginner} onPress={() => setBeginner(!beginner)} />
-        <Chip label="Só mulheres" active={women} onPress={() => setWomen(!women)} />
-        <Chip label="Gratuitos" active={free} onPress={() => setFree(!free)} />
-        {WEEKDAYS_SHORT.map((d, i) => (
-          <Chip key={d} label={d} active={weekday === i} onPress={() => setWeekday(weekday === i ? null : i)} />
-        ))}
-      </ScrollView>
-
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Txt muted style={{ fontSize: 14 }}>
-          {results === null
-            ? 'Buscando grupos…'
-            : `${results.length} grupo${results.length === 1 ? '' : 's'}${loc.coords ? ' perto de você' : ''}`}
-        </Txt>
-        <View style={{ flexDirection: 'row', gap: 6 }}>
-          <Chip label="Lista" active={view === 'lista'} onPress={() => setView('lista')} />
-          <Chip label="Mapa" active={view === 'mapa'} onPress={() => setView('mapa')} />
-        </View>
-      </View>
-      {loc.status === 'denied' && <Txt muted style={{ fontSize: 13 }}>Sem acesso à localização. Busque pelo bairro ou cidade.</Txt>}
-      <ErrorText>{error}</ErrorText>
-    </View>
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
   );
 
-  if (view === 'mapa') {
+  if (!user) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.concreto }} edges={['top']}>
-        <ScrollView contentContainerStyle={{ padding: 16, flexGrow: 1 }}>
-          {header}
-          <GroupsMap groups={results ?? []} center={loc.coords ?? DEFAULT_CENTER} />
-        </ScrollView>
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.papel, padding: 24, gap: 16, justifyContent: 'center' }}>
+        <H size={40}>Sua turma está te esperando</H>
+        <Txt muted style={{ fontSize: 17 }}>
+          Crie sua conta para entrar em grupos, confirmar presença e montar seu perfil de atleta.
+        </Txt>
+        <Button label="Criar conta grátis" onPress={() => router.push('/cadastro')} />
+        <Button label="Já tenho conta" variant="outline" onPress={() => router.push('/entrar')} />
       </SafeAreaView>
     );
   }
 
+  const next = feed?.find((e) => e.my_status === 'going') ?? null;
+  const others = (feed ?? []).filter((e) => e.id !== next?.id);
+
+  async function quickRsvp(e: FeedItem) {
+    const status = e.my_status === 'going' ? null : 'going';
+    setFeed((f) => f?.map((x) => (x.id === e.id ? { ...x, my_status: status, going_count: x.going_count + (status ? 1 : -1) } : x)) ?? null);
+    await setRsvp(supabase, e.id, user!.id, status).catch(load);
+    load();
+  }
+
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.concreto }} edges={['top']}>
-      <FlatList
-        data={results ?? []}
-        keyExtractor={(g) => g.id}
-        contentContainerStyle={{ padding: 16, gap: 12 }}
-        ListHeaderComponent={header}
-        renderItem={({ item }) => <GroupCard g={item} />}
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.papel }} edges={['top']}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 8 }}>
+        <Text style={{ fontFamily: fonts.displayHeavy, fontSize: 30, color: colors.asfalto }}>
+          Partiu<Text style={{ color: colors.faixa }}>.</Text>
+        </Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Meu perfil" onPress={() => router.push('/voce')}>
+          <Avatar name={profile?.full_name ?? '?'} url={profile?.avatar_url} size={36} />
+        </Pressable>
+      </View>
+      <ScrollView
+        style={{ backgroundColor: colors.concreto }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -197,15 +100,128 @@ export default function Explorar() {
             }}
           />
         }
-        ListEmptyComponent={
-          results && !error ? (
-            <View style={[s.card, { gap: 10 }]}>
-              <H size={22}>Nenhum grupo com esses filtros</H>
-              <Txt muted>Tire algum filtro ou cadastre a sua turma na aba Criar.</Txt>
+      >
+        <Section>
+          <H size={30}>
+            {greeting()}, {profile?.full_name?.split(' ')[0] || 'atleta'}
+          </H>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 }}>
+            {WEEK.map((d, i) => {
+              const js = WEEK_JS[i];
+              const done = week.includes(js);
+              const today = new Date().getDay() === js;
+              return (
+                <View key={i} style={{ alignItems: 'center', gap: 6 }}>
+                  <Txt muted weight={today ? 'bold' : 'regular'} style={{ fontSize: 13, color: today ? colors.asfalto : colors.meioFio }}>
+                    {d}
+                  </Txt>
+                  <View
+                    style={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: 17,
+                      backgroundColor: done ? colors.quadra : colors.papel,
+                      borderWidth: done ? 0 : 1.5,
+                      borderColor: today ? colors.asfalto : colors.linha,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    {done && <Text style={{ color: '#fff', fontSize: 15 }}>✓</Text>}
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.faixaClaro, borderRadius: radius.sm, padding: 10 }}>
+            <Text style={{ fontSize: 20 }}>🔥</Text>
+            <Txt weight="semibold" style={{ flex: 1 }}>
+              {stats?.week_streak
+                ? `${stats.week_streak} semana${stats.week_streak > 1 ? 's' : ''} seguida${stats.week_streak > 1 ? 's' : ''} treinando em grupo`
+                : 'Confirme um treino esta semana para começar sua sequência'}
+            </Txt>
+          </View>
+        </Section>
+
+        <Divider />
+
+        <Section title="Seu próximo treino">
+          {next ? (
+            <Link href={`/e/${next.id}`} asChild>
+              <Pressable style={{ backgroundColor: colors.asfalto, borderRadius: radius.md, padding: 16, gap: 6 }}>
+                <Text style={{ fontFamily: fonts.displayHeavy, fontSize: 34, color: colors.faixa }}>{formatRelativeDay(next.starts_at)}</Text>
+                <Text style={{ fontFamily: fonts.display, fontSize: 22, color: '#fff' }}>
+                  {next.group?.sport?.emoji} {next.group?.name}
+                </Text>
+                <Txt style={{ color: 'rgba(255,255,255,0.75)' }}>
+                  {next.title}
+                  {next.meeting_point ? ` · ${next.meeting_point}` : ''}
+                </Txt>
+                <Txt style={{ color: 'rgba(255,255,255,0.75)', fontSize: 14 }}>
+                  {next.going_count} confirmado{next.going_count === 1 ? '' : 's'}
+                </Txt>
+              </Pressable>
+            </Link>
+          ) : (
+            <Txt muted>Nenhum treino confirmado nos próximos 7 dias. Escolha um abaixo ou explore novos grupos.</Txt>
+          )}
+        </Section>
+
+        <Divider />
+
+        <Section title="Esta semana nos seus grupos" action={others.length ? 'Agenda' : undefined} onAction={() => router.push('/agenda')}>
+          {feed === null && <Txt muted>Carregando…</Txt>}
+          {feed?.length === 0 && (
+            <View style={{ gap: 10 }}>
+              <Txt muted>Você ainda não está em nenhum grupo com treinos marcados.</Txt>
+              <Button label="Explorar grupos" variant="outline" onPress={() => router.push('/explorar')} />
             </View>
-          ) : undefined
-        }
-      />
+          )}
+          {others.map((e) => (
+            <View key={e.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6, borderTopWidth: 1, borderTopColor: colors.linha }}>
+              <Text style={{ fontSize: 26 }}>{e.group?.sport?.emoji}</Text>
+              <Link href={`/e/${e.id}`} asChild>
+                <Pressable style={{ flex: 1 }}>
+                  <Txt weight="bold" style={{ fontSize: 15 }}>
+                    {formatRelativeDay(e.starts_at)}
+                  </Txt>
+                  <Txt numberOfLines={1} style={{ fontSize: 14 }}>
+                    {e.group?.name}
+                  </Txt>
+                  <Txt muted style={{ fontSize: 13 }}>
+                    {e.going_count} vão
+                  </Txt>
+                </Pressable>
+              </Link>
+              <Button small label={e.my_status === 'going' ? 'Vou ✓' : 'Vou'} variant={e.my_status === 'going' ? 'primary' : 'outline'} onPress={() => quickRsvp(e)} />
+            </View>
+          ))}
+        </Section>
+
+        {suggested.length > 0 && (
+          <>
+            <Divider />
+            <Section title="Sugeridos para você" action="Ver todos" onAction={() => router.push('/explorar')}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+                {suggested.map((g) => (
+                  <Link key={g.id} href={`/g/${g.slug}`} asChild>
+                    <Pressable style={{ width: 200, borderRadius: radius.md, borderWidth: 1, borderColor: colors.linha, padding: 12, gap: 6, backgroundColor: colors.papel }}>
+                      <Text style={{ fontSize: 28 }}>{g.sport_emoji}</Text>
+                      <Txt weight="bold" numberOfLines={2} style={{ lineHeight: 20 }}>
+                        {g.name}
+                      </Txt>
+                      <Txt muted numberOfLines={1} style={{ fontSize: 13 }}>
+                        {g.neighborhood || g.city} · {g.member_count} membros
+                      </Txt>
+                    </Pressable>
+                  </Link>
+                ))}
+              </ScrollView>
+            </Section>
+          </>
+        )}
+        <View style={{ height: 24 }} />
+      </ScrollView>
     </SafeAreaView>
   );
 }

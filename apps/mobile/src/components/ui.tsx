@@ -9,7 +9,7 @@ import {
   initials,
   type GroupSearchResult,
 } from '@partiu/shared';
-import { colors, fonts } from '../theme';
+import { colors, fonts, radius } from '../theme';
 
 export function Txt({ style, weight = 'regular', muted, ...rest }: TextProps & { weight?: keyof typeof fonts; muted?: boolean }) {
   return <Text {...rest} style={[{ fontFamily: fonts[weight], fontSize: 16, color: muted ? colors.meioFio : colors.asfalto, lineHeight: 22 }, style]} />;
@@ -25,7 +25,7 @@ export function H({ size = 28, style, light, ...rest }: TextProps & { size?: num
   );
 }
 
-type BtnVariant = 'primary' | 'faixa' | 'ghost' | 'danger';
+type BtnVariant = 'primary' | 'faixa' | 'ghost' | 'danger' | 'outline';
 export function Button({
   label,
   onPress,
@@ -43,8 +43,8 @@ export function Button({
   small?: boolean;
   style?: ViewStyle;
 }) {
-  const bg = { primary: colors.quadra, faixa: colors.faixa, ghost: colors.papel, danger: colors.alerta }[variant];
-  const fg = variant === 'ghost' || variant === 'faixa' ? colors.asfalto : '#fff';
+  const bg = { primary: colors.quadra, faixa: colors.faixa, ghost: colors.papel, danger: colors.alerta, outline: 'transparent' }[variant];
+  const fg = variant === 'outline' ? colors.quadra : variant === 'ghost' || variant === 'faixa' ? colors.asfalto : '#fff';
   return (
     <Pressable
       accessibilityRole="button"
@@ -55,7 +55,8 @@ export function Button({
         s.btn,
         small && s.btnSm,
         { backgroundColor: bg, opacity: disabled ? 0.5 : pressed ? 0.85 : 1 },
-        variant === 'ghost' && { borderWidth: 1.5, borderColor: colors.linha },
+        variant === 'ghost' && { borderWidth: 1, borderColor: colors.linha },
+        variant === 'outline' && { borderWidth: 1.5, borderColor: colors.quadra },
         style,
       ]}
     >
@@ -192,10 +193,55 @@ export function GroupCard({ g }: { g: GroupSearchResult }) {
   );
 }
 
+/** Seção de largura total, como os blocos do perfil no Strava. */
+export function Section({ title, action, onAction, children, style }: { title?: string; action?: string; onAction?: () => void; children: React.ReactNode; style?: ViewStyle }) {
+  return (
+    <View style={[{ backgroundColor: colors.papel, paddingHorizontal: 16, paddingVertical: 16, gap: 12 }, style]}>
+      {(title || action) && (
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
+          {title ? <H size={22}>{title}</H> : <View />}
+          {action ? (
+            <Pressable accessibilityRole="button" onPress={onAction} hitSlop={10}>
+              <Txt weight="semibold" style={{ color: colors.quadra, fontSize: 15 }}>
+                {action}
+              </Txt>
+            </Pressable>
+          ) : null}
+        </View>
+      )}
+      {children}
+    </View>
+  );
+}
+
+/** Número grande de desempenho com rótulo pequeno. */
+export function Stat({ value, label, accent }: { value: string | number; label: string; accent?: boolean }) {
+  return (
+    <View style={{ flex: 1, gap: 2 }}>
+      <Text style={{ fontFamily: fonts.displayHeavy, fontSize: 30, lineHeight: 32, color: accent ? colors.quadra : colors.asfalto }}>{value}</Text>
+      <Txt muted style={{ fontSize: 13, lineHeight: 16 }}>
+        {label}
+      </Txt>
+    </View>
+  );
+}
+
+export function ProgressBar({ value, color = colors.quadra }: { value: number; color?: string }) {
+  return (
+    <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: value }} style={{ height: 6, borderRadius: 3, backgroundColor: colors.linha, overflow: 'hidden' }}>
+      <View style={{ width: `${Math.max(0, Math.min(100, value))}%`, height: '100%', backgroundColor: color }} />
+    </View>
+  );
+}
+
+export function Divider() {
+  return <View style={{ height: 8, backgroundColor: colors.concreto }} />;
+}
+
 export const s = StyleSheet.create({
-  btn: { borderRadius: 999, paddingVertical: 13, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center' },
-  btnSm: { paddingVertical: 8, paddingHorizontal: 14 },
-  chip: { borderRadius: 999, borderWidth: 1.5, borderColor: colors.linha, backgroundColor: colors.papel, paddingVertical: 6, paddingHorizontal: 14 },
+  btn: { borderRadius: radius.sm, paddingVertical: 13, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center', minHeight: 48 },
+  btnSm: { paddingVertical: 8, paddingHorizontal: 14, minHeight: 36 },
+  chip: { borderRadius: radius.pill, borderWidth: 1, borderColor: colors.linha, backgroundColor: colors.papel, paddingVertical: 6, paddingHorizontal: 14 },
   tag: { borderRadius: 6, paddingVertical: 2, paddingHorizontal: 8 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   input: {
@@ -209,7 +255,7 @@ export const s = StyleSheet.create({
     fontSize: 16,
     color: colors.asfalto,
   },
-  card: { backgroundColor: colors.papel, borderRadius: 16, borderWidth: 1, borderColor: colors.linha, padding: 16 },
+  card: { backgroundColor: colors.papel, borderRadius: radius.md, borderWidth: 1, borderColor: colors.linha, padding: 16 },
   error: { backgroundColor: '#fdecea', borderRadius: 10, padding: 10 },
   emoji: { width: 48, height: 48, borderRadius: 12, backgroundColor: colors.concreto, alignItems: 'center', justifyContent: 'center' },
   cardFoot: { flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: colors.linha, paddingTop: 10, gap: 8, flexWrap: 'wrap' },

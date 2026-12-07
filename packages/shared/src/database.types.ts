@@ -81,6 +81,9 @@ type ScheduleRow = {
   weekday: number;
 };
 
+type ProfileVisibility = 'public' | 'groups';
+type RecordKind = 'time' | 'distance' | 'elevation' | 'milestone';
+
 type ProfileRow = {
   avatar_url: string | null;
   bio: string | null;
@@ -89,7 +92,37 @@ type ProfileRow = {
   full_name: string;
   id: string;
   updated_at: string;
+  username: string | null;
+  cover_url: string | null;
+  tagline: string | null;
+  current_goal: string | null;
+  pronouns: string | null;
+  instagram: string | null;
+  strava_url: string | null;
+  preferred_days: number[];
+  preferred_periods: string[];
+  visibility: ProfileVisibility;
+  onboarded: boolean;
 };
+
+type PromptRow = { id: string; profile_id: string; prompt_key: string; answer: string; sort: number };
+
+type RecordRow = {
+  id: string;
+  profile_id: string;
+  sport_id: number | null;
+  kind: RecordKind;
+  title: string;
+  value_seconds: number | null;
+  value_meters: number | null;
+  event_name: string | null;
+  achieved_on: string | null;
+  proof_url: string | null;
+  featured: boolean;
+  created_at: string;
+};
+
+type PhotoRow = { id: string; profile_id: string; url: string; caption: string | null; sort: number; created_at: string };
 
 type MemberRow = {
   group_id: string;
@@ -142,7 +175,7 @@ type ReportRow = {
   reporter_id: string;
 };
 
-type ProfileSportRow = { level: SkillLevel; profile_id: string; sport_id: number };
+type ProfileSportRow = { level: SkillLevel; profile_id: string; sport_id: number; since_year: number | null; is_primary: boolean };
 
 type Opt<T, Req extends keyof T> = Partial<T> & Pick<T, Req>;
 
@@ -193,6 +226,16 @@ export type Database = {
         { foreignKeyName: 'profile_sports_sport_id_fkey'; columns: ['sport_id']; isOneToOne: false; referencedRelation: 'sports'; referencedColumns: ['id'] },
       ]>;
       profiles: Table<ProfileRow, 'id', []>;
+      profile_prompts: Table<PromptRow, 'profile_id' | 'prompt_key' | 'answer', [
+        { foreignKeyName: 'profile_prompts_profile_id_fkey'; columns: ['profile_id']; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ['id'] },
+      ]>;
+      personal_records: Table<RecordRow, 'profile_id' | 'kind' | 'title', [
+        { foreignKeyName: 'personal_records_profile_id_fkey'; columns: ['profile_id']; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ['id'] },
+        { foreignKeyName: 'personal_records_sport_id_fkey'; columns: ['sport_id']; isOneToOne: false; referencedRelation: 'sports'; referencedColumns: ['id'] },
+      ]>;
+      profile_photos: Table<PhotoRow, 'profile_id' | 'url', [
+        { foreignKeyName: 'profile_photos_profile_id_fkey'; columns: ['profile_id']; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ['id'] },
+      ]>;
       reports: Table<ReportRow, 'reason' | 'reporter_id', [
         { foreignKeyName: 'reports_group_id_fkey'; columns: ['group_id']; isOneToOne: false; referencedRelation: 'groups'; referencedColumns: ['id'] },
         { foreignKeyName: 'reports_reported_user_id_fkey'; columns: ['reported_user_id']; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ['id'] },
@@ -203,6 +246,7 @@ export type Database = {
     Views: { [_ in never]: never };
     Functions: {
       join_group: { Args: { p_group_id: string }; Returns: string };
+      get_profile_stats: { Args: { p_user: string }; Returns: Json };
       leave_group: { Args: { p_group_id: string }; Returns: undefined };
       manage_member: { Args: { p_action: string; p_group_id: string; p_user_id: string }; Returns: undefined };
       search_groups: {
@@ -249,6 +293,8 @@ export type Database = {
     Enums: {
       join_policy: JoinPolicy;
       member_role: MemberRole;
+      profile_visibility: ProfileVisibility;
+      record_kind: RecordKind;
       member_status: MemberStatus;
       rsvp_status: RsvpStatus;
       skill_level: SkillLevel;

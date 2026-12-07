@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ScrollView, View } from 'react-native';
-import { Link, useLocalSearchParams } from 'expo-router';
+import { Pressable, ScrollView, View } from 'react-native';
+import { Link, router, useLocalSearchParams } from 'expo-router';
 import {
   RSVP_LABELS,
   checkIn,
@@ -109,10 +109,16 @@ export default function EventScreen() {
       </H>
       {going.map((a) => (
         <View key={a.user_id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Avatar name={a.profile?.full_name ?? '?'} url={a.profile?.avatar_url} />
-          <Txt weight="semibold" style={{ flex: 1 }}>
-            {a.profile?.full_name || 'Atleta'}
-          </Txt>
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => a.profile?.username && router.push(`/u/${a.profile.username}`)}
+            style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}
+          >
+            <Avatar name={a.profile?.full_name ?? '?'} url={a.profile?.avatar_url} />
+            <Txt weight="semibold" style={{ flex: 1 }}>
+              {a.profile?.full_name || 'Atleta'}
+            </Txt>
+          </Pressable>
           {isAdmin ? (
             <Chip
               label={a.checked_in_at ? 'Presente' : 'Marcar presença'}

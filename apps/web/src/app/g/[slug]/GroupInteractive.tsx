@@ -256,12 +256,14 @@ export function GroupInteractive({ group, events }: { group: GroupLite; events: 
             {members
               .filter((m) => m.status === 'active')
               .map((m) => (
-                <li key={m.user_id} className="flex items-center gap-3 rounded-xl bg-papel p-3">
+                <li key={m.user_id}>
+                  <Link href={m.profile?.username ? `/u/${m.profile.username}` : '#'} className="flex items-center gap-3 rounded-xl bg-papel p-3 hover:ring-1 hover:ring-asfalto">
                   <Avatar name={m.profile?.full_name ?? '?'} url={m.profile?.avatar_url} />
                   <span className="min-w-0">
                     <span className="block truncate font-semibold">{m.profile?.full_name || 'Atleta'}</span>
                     <span className="text-sm text-meio-fio">{ROLE_LABELS[m.role]}</span>
                   </span>
+                  </Link>
                 </li>
               ))}
             {members.length === 0 && <li className="text-meio-fio">Ninguém por aqui ainda. Seja a primeira pessoa.</li>}

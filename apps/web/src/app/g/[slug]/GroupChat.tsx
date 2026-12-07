@@ -25,7 +25,7 @@ export function GroupChat({ groupId, userId }: { groupId: string; userId: string
     const channel = subscribeMessages(sb, groupId, async (m) => {
       let author = m.user_id ? authors.current.get(m.user_id) ?? null : null;
       if (!author && m.user_id) {
-        const { data } = await sb.from('profiles').select('id, full_name, avatar_url').eq('id', m.user_id).maybeSingle();
+        const { data } = await sb.from('profiles').select('id, full_name, avatar_url, username').eq('id', m.user_id).maybeSingle();
         author = data;
         if (data) authors.current.set(data.id, data);
       }

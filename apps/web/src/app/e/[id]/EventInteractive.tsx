@@ -97,8 +97,10 @@ export function EventInteractive({
         <ul className="mt-3 grid gap-2 sm:grid-cols-2">
           {going.map((a) => (
             <li key={a.user_id} className="flex items-center gap-3 rounded-xl bg-papel p-3">
-              <Avatar name={a.profile?.full_name ?? '?'} url={a.profile?.avatar_url} />
-              <span className="flex-1 font-semibold">{a.profile?.full_name || 'Atleta'}</span>
+              <Link href={a.profile?.username ? `/u/${a.profile.username}` : '#'} className="flex flex-1 items-center gap-3 hover:text-quadra">
+                <Avatar name={a.profile?.full_name ?? '?'} url={a.profile?.avatar_url} />
+                <span className="font-semibold">{a.profile?.full_name || 'Atleta'}</span>
+              </Link>
               {isAdmin ? (
                 <label className="flex items-center gap-1.5 text-sm">
                   <input

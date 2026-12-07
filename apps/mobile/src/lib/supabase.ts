@@ -13,6 +13,7 @@ export const supabase = createClient<Database>(url, key, {
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: Platform.OS === 'web',
+    flowType: 'pkce', // necessário para o login social pelo navegador do sistema
   },
 }) as unknown as DB;
 

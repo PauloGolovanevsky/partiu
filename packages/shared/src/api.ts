@@ -23,8 +23,8 @@ export type GroupSearchResult = Database['public']['Functions']['search_groups']
 export type RsvpStatus = Enums<'rsvp_status'>;
 
 export type GroupWithSport = Group & { sport: Sport | null; owner: Pick<Profile, 'id' | 'full_name' | 'avatar_url'> | null };
-export type MemberWithProfile = Tables<'group_members'> & { profile: Pick<Profile, 'id' | 'full_name' | 'avatar_url' | 'city'> | null };
-export type MessageWithAuthor = Message & { author: Pick<Profile, 'id' | 'full_name' | 'avatar_url'> | null };
+export type MemberWithProfile = Tables<'group_members'> & { profile: Pick<Profile, 'id' | 'full_name' | 'avatar_url' | 'city' | 'username'> | null };
+export type MessageWithAuthor = Message & { author: Pick<Profile, 'id' | 'full_name' | 'avatar_url' | 'username'> | null };
 export type EventWithGroup = GroupEvent & { group: Pick<Group, 'id' | 'name' | 'slug'> & { sport: Pick<Sport, 'emoji' | 'name'> | null } | null };
 
 export interface SearchFilters {
@@ -151,7 +151,7 @@ export async function getMembership(sb: DB, groupId: string, userId: string) {
 export async function getMembers(sb: DB, groupId: string): Promise<MemberWithProfile[]> {
   const res = await sb
     .from('group_members')
-    .select('*, profile:profiles(id, full_name, avatar_url, city)')
+    .select('*, profile:profiles(id, full_name, avatar_url, city, username)')
     .eq('group_id', groupId)
     .order('role')
     .order('joined_at');
@@ -254,14 +254,14 @@ export async function setRsvp(sb: DB, eventId: string, userId: string, status: R
 export async function getAttendees(sb: DB, eventId: string) {
   const res = await sb
     .from('event_attendees')
-    .select('status, checked_in_at, user_id, profile:profiles(id, full_name, avatar_url)')
+    .select('status, checked_in_at, user_id, profile:profiles(id, full_name, avatar_url, username)')
     .eq('event_id', eventId)
     .order('created_at');
   return unwrap(res) as unknown as {
     status: RsvpStatus;
     checked_in_at: string | null;
     user_id: string;
-    profile: Pick<Profile, 'id' | 'full_name' | 'avatar_url'> | null;
+    profile: Pick<Profile, 'id' | 'full_name' | 'avatar_url' | 'username'> | null;
   }[];
 }
 
@@ -291,7 +291,7 @@ export async function getMyUpcomingEvents(sb: DB, userId: string, limit = 20) {
 export async function getMessages(sb: DB, groupId: string, limit = 50): Promise<MessageWithAuthor[]> {
   const res = await sb
     .from('messages')
-    .select('*, author:profiles(id, full_name, avatar_url)')
+    .select('*, author:profiles(id, full_name, avatar_url, username)')
     .eq('group_id', groupId)
     .order('created_at', { ascending: false })
     .limit(limit);
@@ -350,10 +350,51 @@ export async function uploadMedia(
   userId: string,
   file: Blob | ArrayBuffer,
   contentType: string,
-  folder: 'avatars' | 'covers',
+  folder: 'avatars' | 'covers' | 'gallery',
 ): Promise<string> {
   const ext = contentType.split('/')[1]?.replace('jpeg', 'jpg') ?? 'jpg';
   const path = `${userId}/${folder}/${Date.now()}.${ext}`;
   unwrap(await sb.storage.from('media').upload(path, file, { contentType, upsert: false }));
   return sb.storage.from('media').getPublicUrl(path).data.publicUrl;
+}
+
+// ---------- Início ----------
+/** Encontros dos próximos dias em todos os grupos de que a pessoa participa, com a confirmação dela. */
+export async function getHomeFeed(sb: DB, userId: string, days = 7) {
+  const { data: mem } = await sb.from('group_members').select('group_id').eq('user_id', userId).eq('status', 'active');
+  const ids = (mem ?? []).map((m) => m.group_id);
+  if (!ids.length) return [] as (EventWithGroup & { my_status: RsvpStatus | null })[];
+  const now = new Date();
+  const until = new Date(now.getTime() + days * 86_400_000);
+  const events = unwrap(
+    await sb
+      .from('events')
+      .select('*, group:groups(id, name, slug, sport:sports(emoji, name))')
+      .in('group_id', ids)
+      .eq('cancelled', false)
+      .gte('starts_at', new Date(now.getTime() - 3600_000).toISOString())
+      .lte('starts_at', until.toISOString())
+      .order('starts_at')
+      .limit(40),
+  ) as unknown as EventWithGroup[];
+  const mine = await getMyRsvps(sb, userId, events.map((e) => e.id));
+  return events.map((e) => ({ ...e, my_status: mine[e.id] ?? null }));
+}
+
+/** Dias (0 = domingo) desta semana em que a pessoa treinou ou tem treino confirmado. */
+export async function getWeekActivity(sb: DB, userId: string): Promise<number[]> {
+  const now = new Date();
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+  start.setDate(start.getDate() - ((start.getDay() + 6) % 7)); // segunda-feira
+  const end = new Date(start.getTime() + 7 * 86_400_000);
+  const res = await sb
+    .from('event_attendees')
+    .select('status, checked_in_at, event:events!inner(starts_at, cancelled)')
+    .eq('user_id', userId)
+    .eq('status', 'going')
+    .gte('event.starts_at', start.toISOString())
+    .lt('event.starts_at', end.toISOString());
+  const rows = (res.data ?? []) as unknown as { event: { starts_at: string; cancelled: boolean } }[];
+  return [...new Set(rows.filter((r) => !r.event.cancelled).map((r) => new Date(r.event.starts_at).getDay()))];
 }
