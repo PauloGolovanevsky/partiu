@@ -1,0 +1,40 @@
+{
+  "expo": {
+    "name": "Partiu",
+    "slug": "partiu",
+    "scheme": "partiu",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "icon": "./assets/icon.png",
+    "splash": { "image": "./assets/icon.png", "resizeMode": "contain", "backgroundColor": "#0f5b45" },
+    "ios": {
+      "bundleIdentifier": "app.partiu",
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Usamos sua localização para mostrar grupos e treinos perto de você.",
+        "NSPhotoLibraryUsageDescription": "Usamos suas fotos para a foto de perfil e a capa do grupo."
+      }
+    },
+    "android": {
+      "package": "app.partiu",
+      "adaptiveIcon": { "foregroundImage": "./assets/icon.png", "backgroundColor": "#0f5b45" },
+      "permissions": ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION"]
+    },
+    "web": { "bundler": "metro", "output": "single" },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-font",
+      [
+        "expo-location",
+        { "locationWhenInUsePermission": "Usamos sua localização para mostrar grupos e treinos perto de você." }
+      ],
+      [
+        "expo-image-picker",
+        { "photosPermission": "Usamos suas fotos para a foto de perfil e a capa do grupo." }
+      ]
+    ],
+    "experiments": { "typedRoutes": false }
+  }
+}
