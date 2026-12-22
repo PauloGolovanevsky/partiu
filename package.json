@@ -7,6 +7,10 @@
     "dev:web": "pnpm --filter @partiu/web dev",
     "build:web": "pnpm --filter @partiu/web build",
     "dev:mobile": "pnpm --filter @partiu/mobile start",
+    "build:mobile": "pnpm --filter @partiu/mobile build",
     "typecheck": "pnpm -r typecheck"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

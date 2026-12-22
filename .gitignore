@@ -1,12 +1,20 @@
+# dependências
 node_modules
+
+# build
 .next
 .expo
 dist
-*.log
-.env
-.env.local
+*.tsbuildinfo
+.vercel
 apps/mobile/ios
 apps/mobile/android
-.vercel
-*.tsbuildinfo
-next-env.d.ts.bak
+
+# ambiente
+.env
+.env.*
+!.env.example
+
+# outros
+*.log
+.DS_Store
