@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import { router } from 'expo-router';
 import * as Location from 'expo-location';
 import {
@@ -13,7 +13,8 @@ import {
 import { useAuth } from '../../src/lib/auth';
 import { supabase } from '../../src/lib/supabase';
 import { OnboardingFrame } from '../../src/components/OnboardingFrame';
-import { Button, Card, ErrorText, H, Txt } from '../../src/components/ui';
+import { SportIcon } from '../../src/components/Icon';
+import { Button, ErrorText, Txt, Vazio } from '../../src/components/ui';
 
 /** Etapa 5: grupos sugeridos pelos esportes escolhidos + proximidade. Entrar é um toque. */
 export default function StepGrupos() {
@@ -81,30 +82,27 @@ export default function StepGrupos() {
     >
       {groups === null && <Txt muted>Procurando grupos…</Txt>}
       {groups?.length === 0 && (
-        <Card style={{ gap: 6 }}>
-          <H size={22}>Ainda não há grupos por aqui</H>
-          <Txt muted>Que tal ser quem começa? Depois de concluir, toque em Criar para cadastrar a sua turma.</Txt>
-        </Card>
+        <Vazio title="Ainda não há grupos por aqui" text="Que tal ser quem começa? Depois de concluir, toque em Criar para cadastrar a sua turma." />
       )}
       {groups?.map((g) => (
-        <Card key={g.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Text style={{ fontSize: 30 }}>{g.sport_emoji}</Text>
+        <View key={g.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60 }}>
+          <SportIcon slug={g.sport_slug} size={30} />
           <View style={{ flex: 1 }}>
             <Txt weight="bold" numberOfLines={1}>
               {g.name}
             </Txt>
-            <Txt muted style={{ fontSize: 13 }} numberOfLines={1}>
-              {[g.neighborhood || g.city, formatDistance(g.distance_km), formatWeekdays(g.weekdays)].filter(Boolean).join(' · ')}
+            <Txt muted size={14} numberOfLines={1}>
+              {[g.neighborhood || g.city, formatDistance(g.distance_km), formatWeekdays(g.weekdays)].filter(Boolean).join(', ')}
             </Txt>
           </View>
           <Button
             small
-            label={joined[g.id] === 'active' ? 'Entrou ✓' : joined[g.id] === 'pending' ? 'Pedido feito' : 'Entrar'}
-            variant={joined[g.id] ? 'ghost' : 'primary'}
+            label={joined[g.id] === 'active' ? 'Entrou' : joined[g.id] === 'pending' ? 'Pedido feito' : 'Entrar'}
+            variant={joined[g.id] ? 'outline' : 'primary'}
             disabled={!!joined[g.id]}
             onPress={() => join(g)}
           />
-        </Card>
+        </View>
       ))}
       <ErrorText>{error}</ErrorText>
     </OnboardingFrame>

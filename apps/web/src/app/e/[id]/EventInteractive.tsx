@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { RSVP_LABELS, checkIn, getAttendees, getMembership, setRsvp, type RsvpStatus } from '@partiu/shared';
+import { RSVP_LABELS, checkIn, getAttendees, getMembership, setRsvp, type Luz, type RsvpStatus } from '@partiu/shared';
 import { supabaseBrowser } from '@/lib/supabase';
 import { useAuth } from '@/lib/useAuth';
 import { Avatar, ErrorText } from '@/components/ui';
@@ -15,12 +15,14 @@ export function EventInteractive({
   groupSlug,
   cancelled,
   capacity,
+  luz,
 }: {
   eventId: string;
   groupId: string;
   groupSlug: string;
   cancelled: boolean;
   capacity: number | null;
+  luz: Luz;
 }) {
   const { user } = useAuth();
   const sb = supabaseBrowser();
@@ -58,9 +60,9 @@ export function EventInteractive({
   }
 
   return (
-    <div className="mt-8 flex flex-col gap-6">
+    <div className="mt-8 flex flex-col gap-12">
       {!cancelled && (
-        <section className="panel p-5">
+        <section>
           {!user ? (
             <Link href={`/entrar?next=/e/${eventId}`} className="btn btn-primary">
               Entrar para confirmar presença
@@ -68,7 +70,7 @@ export function EventInteractive({
           ) : !role ? (
             <p>
               Para confirmar presença, entre no grupo primeiro.{' '}
-              <Link href={`/g/${groupSlug}`} className="font-semibold text-quadra">
+              <Link href={`/g/${groupSlug}`} className="link">
                 Ir para o grupo
               </Link>
             </p>
@@ -76,7 +78,7 @@ export function EventInteractive({
             <div className="flex flex-wrap items-center gap-3">
               <span className="font-semibold">Você vai?</span>
               {(['going', 'maybe', 'not_going'] as const).map((s) => (
-                <button key={s} className="chip" aria-pressed={mine === s} disabled={s === 'going' && full} onClick={() => rsvp(s)}>
+                <button key={s} className="chip" data-luz={s === 'going' ? luz : undefined} aria-pressed={mine === s} disabled={s === 'going' && full} onClick={() => rsvp(s)}>
                   {s === 'going' && full ? 'Lotado' : RSVP_LABELS[s]}
                 </button>
               ))}
@@ -93,11 +95,11 @@ export function EventInteractive({
           {going.length} confirmado{going.length === 1 ? '' : 's'}
           {capacity ? ` de ${capacity}` : ''}
         </h2>
-        {isAdmin && going.length > 0 && <p className="text-sm text-meio-fio">Marque quem compareceu para manter o histórico de presença.</p>}
+        {isAdmin && going.length > 0 && <p className="text-sm text-apoio">Marque quem compareceu para manter o histórico de presença.</p>}
         <ul className="mt-3 grid gap-2 sm:grid-cols-2">
           {going.map((a) => (
-            <li key={a.user_id} className="flex items-center gap-3 rounded-xl bg-papel p-3">
-              <Link href={a.profile?.username ? `/u/${a.profile.username}` : '#'} className="flex flex-1 items-center gap-3 hover:text-quadra">
+            <li key={a.user_id} className="flex items-center gap-3 min-h-14">
+              <Link href={a.profile?.username ? `/u/${a.profile.username}` : '#'} className="flex flex-1 items-center gap-3 hover:underline">
                 <Avatar name={a.profile?.full_name ?? '?'} url={a.profile?.avatar_url} />
                 <span className="font-semibold">{a.profile?.full_name || 'Atleta'}</span>
               </Link>
@@ -105,7 +107,7 @@ export function EventInteractive({
                 <label className="flex items-center gap-1.5 text-sm">
                   <input
                     type="checkbox"
-                    className="h-5 w-5 accent-[#0f5b45]"
+                    className="h-5 w-5 accent-acao"
                     checked={!!a.checked_in_at}
                     onChange={async (e) => {
                       await checkIn(sb, eventId, a.user_id, e.target.checked).catch((err) => setError(err.message));
@@ -121,7 +123,7 @@ export function EventInteractive({
           ))}
         </ul>
         {maybe.length > 0 && (
-          <p className="mt-4 text-meio-fio">
+          <p className="mt-4 text-apoio">
             Talvez: {maybe.map((a) => a.profile?.full_name || 'Atleta').join(', ')}
           </p>
         )}

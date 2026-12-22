@@ -1,34 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
-import { Link } from 'expo-router';
+import { FlatList, RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  DEFAULT_CENTER,
-  WEEKDAYS_SHORT,
-  friendlyError,
-  listSports,
-  searchGroups,
-  type GroupSearchResult,
-  type Sport,
-} from '@partiu/shared';
+import { router } from 'expo-router';
+import { DEFAULT_CENTER, WEEKDAYS_SHORT, friendlyError, listSports, searchGroups, type GroupSearchResult, type Sport } from '@partiu/shared';
 import { supabase } from '../../src/lib/supabase';
 import { useLocation } from '../../src/lib/location';
-import { Chip, ErrorText, GroupCard, H, Txt, s } from '../../src/components/ui';
+import { Icon } from '../../src/components/Icon';
+import { Button, Chip, Chips, ErrorText, GroupCard, H, IconButton, Input, TextButton, Txt, Vazio } from '../../src/components/ui';
 import { GroupsMap } from '../../src/components/GroupsMap';
-import { colors, fonts } from '../../src/theme';
-
-type Departure = {
-  id: string;
-  starts_at: string;
-  going_count: number;
-  meeting_point: string | null;
-  group: { name: string; slug: string; neighborhood: string | null; city: string; sport: { emoji: string } | null } | null;
-};
-
-const timeFmt = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
-const dayFmt = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', timeZone: 'America/Sao_Paulo' });
+import { GUTTER, useColors } from '../../src/theme';
 
 export default function Explorar() {
+  const colors = useColors();
   const loc = useLocation();
   const [sports, setSports] = useState<Sport[]>([]);
   const [sport, setSport] = useState<string | null>(null);
@@ -38,9 +21,9 @@ export default function Explorar() {
   const [women, setWomen] = useState(false);
   const [free, setFree] = useState(false);
   const [weekday, setWeekday] = useState<number | null>(null);
+  const [filtros, setFiltros] = useState(false);
   const [view, setView] = useState<'lista' | 'mapa'>('lista');
   const [results, setResults] = useState<GroupSearchResult[] | null>(null);
-  const [departures, setDepartures] = useState<Departure[]>([]);
   const [error, setError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
 
@@ -53,8 +36,8 @@ export default function Explorar() {
   const load = useCallback(async () => {
     setError('');
     try {
-      const [r, d] = await Promise.all([
-        searchGroups(supabase, {
+      setResults(
+        await searchGroups(supabase, {
           lat: loc.coords?.lat,
           lng: loc.coords?.lng,
           radiusKm: 30,
@@ -66,17 +49,7 @@ export default function Explorar() {
           query: submitted,
           limit: 60,
         }),
-        supabase
-          .from('events')
-          .select('id, starts_at, going_count, meeting_point, group:groups!inner(name, slug, neighborhood, city, is_public, sport:sports(emoji))')
-          .eq('cancelled', false)
-          .eq('group.is_public', true)
-          .gte('starts_at', new Date().toISOString())
-          .order('starts_at')
-          .limit(5),
-      ]);
-      setResults(r);
-      setDepartures((d.data ?? []) as unknown as Departure[]);
+      );
     } catch (e) {
       setError(friendlyError((e as Error).message));
       setResults([]);
@@ -87,125 +60,114 @@ export default function Explorar() {
     load();
   }, [load]);
 
+  const ativos = [beginner, women, free, weekday !== null].filter(Boolean).length;
+  function limpar() {
+    setSport(null);
+    setBeginner(false);
+    setWomen(false);
+    setFree(false);
+    setWeekday(null);
+    setQuery('');
+    setSubmitted('');
+  }
+
   const header = (
-    <View style={{ gap: 14, paddingBottom: 12 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}>
-        <Text style={{ fontFamily: fonts.displayHeavy, fontSize: 34, color: colors.asfalto }}>Partiu</Text>
-        <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.faixa, marginBottom: 10 }} />
-      </View>
-      <H size={32}>Tem gente treinando perto de você.</H>
-
-      {departures.length > 0 && (
-        <View style={{ backgroundColor: colors.asfalto, borderRadius: 14, overflow: 'hidden' }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 14 }}>
-            <H size={22} light>
-              Próximas saídas
-            </H>
-            <Txt style={{ color: 'rgba(255,255,255,0.6)', fontSize: 13 }}>ao vivo</Txt>
-          </View>
-          {departures.map((d) => (
-            <Link key={d.id} href={`/g/${d.group?.slug}`} asChild>
-              <Pressable style={{ flexDirection: 'row', gap: 12, paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.asfaltoLinha }}>
-                <View style={{ width: 62 }}>
-                  <Text style={{ fontFamily: fonts.display, fontSize: 24, color: colors.faixa }}>{timeFmt.format(new Date(d.starts_at))}</Text>
-                  <Txt style={{ color: 'rgba(255,255,255,0.5)', fontSize: 12, lineHeight: 14 }}>{dayFmt.format(new Date(d.starts_at)).replace('.', '')}</Txt>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text numberOfLines={1} style={{ fontFamily: fonts.display, fontSize: 19, color: '#fff' }}>
-                    {d.group?.sport?.emoji} {d.group?.name}
-                  </Text>
-                  <Txt numberOfLines={1} style={{ color: 'rgba(255,255,255,0.6)', fontSize: 13 }}>
-                    {d.meeting_point || d.group?.neighborhood || d.group?.city}
-                  </Txt>
-                </View>
-              </Pressable>
-            </Link>
-          ))}
-        </View>
-      )}
-
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <TextInput
+    <View style={{ gap: 16, paddingBottom: 8 }}>
+      <H size={34} style={{ paddingTop: 8, maxWidth: 300 }}>
+        Tem gente treinando perto de você
+      </H>
+      <View style={{ justifyContent: 'center' }}>
+        <Input
           accessibilityLabel="Buscar por nome, bairro ou cidade"
           placeholder="Nome, bairro ou cidade"
-          placeholderTextColor="#8a948f"
           value={query}
-          onChangeText={setQuery}
+          onChangeText={(v) => {
+            setQuery(v);
+            if (!v) setSubmitted('');
+          }}
           onSubmitEditing={() => setSubmitted(query)}
           returnKeyType="search"
-          style={[s.input, { flex: 1 }]}
+          style={{ paddingLeft: 48 }}
         />
+        <View pointerEvents="none" style={{ position: 'absolute', left: 16 }}>
+          <Icon name="magnifying-glass" size={20} color={colors.apoio} />
+        </View>
       </View>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-        <Chip label="Todas" active={!sport} onPress={() => setSport(null)} />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -GUTTER }} contentContainerStyle={{ gap: 8, paddingHorizontal: GUTTER }}>
+        <Chip label="Todos" active={!sport} onPress={() => setSport(null)} />
         {sports.map((sp) => (
-          <Chip key={sp.id} label={`${sp.emoji} ${sp.name}`} active={sport === sp.slug} onPress={() => setSport(sport === sp.slug ? null : sp.slug)} />
-        ))}
-      </ScrollView>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-        <Chip label="Aceita iniciantes" active={beginner} onPress={() => setBeginner(!beginner)} />
-        <Chip label="Só mulheres" active={women} onPress={() => setWomen(!women)} />
-        <Chip label="Gratuitos" active={free} onPress={() => setFree(!free)} />
-        {WEEKDAYS_SHORT.map((d, i) => (
-          <Chip key={d} label={d} active={weekday === i} onPress={() => setWeekday(weekday === i ? null : i)} />
+          <Chip key={sp.id} sport={sp.slug} label={sp.name} active={sport === sp.slug} onPress={() => setSport(sport === sp.slug ? null : sp.slug)} />
         ))}
       </ScrollView>
 
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Txt muted style={{ fontSize: 14 }}>
-          {results === null
-            ? 'Buscando grupos…'
-            : `${results.length} grupo${results.length === 1 ? '' : 's'}${loc.coords ? ' perto de você' : ''}`}
+        <Txt weight="semibold" style={{ flexShrink: 1 }}>
+          {results === null ? 'Buscando grupos…' : `${results.length} grupo${results.length === 1 ? '' : 's'}${loc.coords ? ' perto de você' : ''}`}
         </Txt>
-        <View style={{ flexDirection: 'row', gap: 6 }}>
-          <Chip label="Lista" active={view === 'lista'} onPress={() => setView('lista')} />
-          <Chip label="Mapa" active={view === 'mapa'} onPress={() => setView('mapa')} />
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <TextButton muted={!ativos && !filtros} label={ativos ? `Filtros (${ativos})` : 'Filtros'} onPress={() => setFiltros((v) => !v)} style={{ paddingHorizontal: 8 }} />
+          <IconButton icon={view === 'lista' ? 'map-trifold' : 'list-bullets'} label={view === 'lista' ? 'Ver no mapa' : 'Ver em lista'} onPress={() => setView(view === 'lista' ? 'mapa' : 'lista')} style={{ marginRight: -10 }} />
         </View>
       </View>
-      {loc.status === 'denied' && <Txt muted style={{ fontSize: 13 }}>Sem acesso à localização. Busque pelo bairro ou cidade.</Txt>}
+      {filtros && (
+        <View style={{ gap: 8, paddingBottom: 8 }}>
+          <Chips>
+            <Chip label="Aceita iniciantes" active={beginner} onPress={() => setBeginner(!beginner)} />
+            <Chip label="Só mulheres" active={women} onPress={() => setWomen(!women)} />
+            <Chip label="Gratuito" active={free} onPress={() => setFree(!free)} />
+          </Chips>
+          <Chips>
+            {WEEKDAYS_SHORT.map((d, i) => (
+              <Chip key={d} label={d} active={weekday === i} onPress={() => setWeekday(weekday === i ? null : i)} />
+            ))}
+          </Chips>
+        </View>
+      )}
+      {loc.status === 'denied' && (
+        <Txt muted size={14}>
+          Sem acesso à localização. Busque pelo bairro ou cidade.
+        </Txt>
+      )}
       <ErrorText>{error}</ErrorText>
     </View>
   );
 
-  if (view === 'mapa') {
-    return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.concreto }} edges={['top']}>
-        <ScrollView contentContainerStyle={{ padding: 16, flexGrow: 1 }}>
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.fundo }} edges={['top']}>
+      {view === 'mapa' ? (
+        <ScrollView contentContainerStyle={{ padding: GUTTER, flexGrow: 1 }}>
           {header}
           <GroupsMap groups={results ?? []} center={loc.coords ?? DEFAULT_CENTER} />
         </ScrollView>
-      </SafeAreaView>
-    );
-  }
-
-  return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.concreto }} edges={['top']}>
-      <FlatList
-        data={results ?? []}
-        keyExtractor={(g) => g.id}
-        contentContainerStyle={{ padding: 16, gap: 12 }}
-        ListHeaderComponent={header}
-        renderItem={({ item }) => <GroupCard g={item} />}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={async () => {
-              setRefreshing(true);
-              await load();
-              setRefreshing(false);
-            }}
-          />
-        }
-        ListEmptyComponent={
-          results && !error ? (
-            <View style={[s.card, { gap: 10 }]}>
-              <H size={22}>Nenhum grupo com esses filtros</H>
-              <Txt muted>Tire algum filtro ou cadastre a sua turma na aba Criar.</Txt>
-            </View>
-          ) : undefined
-        }
-      />
+      ) : (
+        <FlatList
+          data={results ?? []}
+          keyExtractor={(g) => g.id}
+          contentContainerStyle={{ padding: GUTTER, gap: 20 }}
+          ListHeaderComponent={header}
+          renderItem={({ item }) => <GroupCard g={item} />}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              tintColor={colors.apoio}
+              onRefresh={async () => {
+                setRefreshing(true);
+                await load();
+                setRefreshing(false);
+              }}
+            />
+          }
+          ListEmptyComponent={
+            results && !error ? (
+              <Vazio title="Nenhum grupo com essa busca" text="Tire algum filtro ou comece a sua própria turma.">
+                <Button label="Limpar busca" onPress={limpar} />
+                <Button label="Criar um grupo" variant="outline" onPress={() => router.push('/criar')} />
+              </Vazio>
+            ) : undefined
+          }
+        />
+      )}
     </SafeAreaView>
   );
 }

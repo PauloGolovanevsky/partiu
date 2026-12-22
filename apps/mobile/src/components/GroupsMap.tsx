@@ -1,14 +1,17 @@
 import MapView, { Marker, Callout } from 'react-native-maps';
 import { router } from 'expo-router';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import type { GroupSearchResult } from '@partiu/shared';
-import { colors } from '../theme';
+import { useTheme } from '../theme';
+import { SportIcon } from './Icon';
 import { Txt } from './ui';
 
 export function GroupsMap({ groups, center }: { groups: GroupSearchResult[]; center: { lat: number; lng: number } }) {
+  const { colors, modo } = useTheme();
   return (
     <MapView
-      style={{ flex: 1, minHeight: 420, borderRadius: 16 }}
+      style={{ flex: 1, minHeight: 420, borderRadius: 8 }}
+      userInterfaceStyle={modo === 'escuro' ? 'dark' : 'light'}
       initialRegion={{ latitude: center.lat, longitude: center.lng, latitudeDelta: 0.18, longitudeDelta: 0.18 }}
       showsUserLocation
     >
@@ -21,19 +24,20 @@ export function GroupsMap({ groups, center }: { groups: GroupSearchResult[]; cen
                 width: 36,
                 height: 36,
                 borderRadius: 18,
-                backgroundColor: colors.quadra,
+                backgroundColor: colors.acao,
                 borderWidth: 2,
-                borderColor: '#fff',
+                borderColor: colors.sobreAcao,
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <Text style={{ fontSize: 17 }}>{g.sport_emoji}</Text>
+              <SportIcon slug={g.sport_slug} size={20} color={colors.sobreAcao} />
             </View>
             <Callout>
               <View style={{ maxWidth: 220, padding: 4 }}>
-                <Txt weight="bold">{g.name}</Txt>
-                <Txt muted style={{ fontSize: 13 }}>
+                {/* o balão nativo é sempre branco */}
+                <Txt weight="bold" style={{ color: '#0D1014' }}>{g.name}</Txt>
+                <Txt size={14} style={{ color: '#545D67' }}>
                   Toque para abrir
                 </Txt>
               </View>
@@ -53,14 +57,16 @@ export function PointPicker({
   onChange: (v: { lat: number; lng: number }) => void;
   fallback: { lat: number; lng: number };
 }) {
+  const { colors, modo } = useTheme();
   const c = value ?? fallback;
   return (
     <MapView
-      style={{ height: 260, borderRadius: 12 }}
+      style={{ height: 260, borderRadius: 8 }}
+      userInterfaceStyle={modo === 'escuro' ? 'dark' : 'light'}
       region={{ latitude: c.lat, longitude: c.lng, latitudeDelta: value ? 0.01 : 0.15, longitudeDelta: value ? 0.01 : 0.15 }}
       onPress={(e) => onChange({ lat: +e.nativeEvent.coordinate.latitude.toFixed(6), lng: +e.nativeEvent.coordinate.longitude.toFixed(6) })}
     >
-      {value && <Marker coordinate={{ latitude: value.lat, longitude: value.lng }} pinColor={colors.faixa} />}
+      {value && <Marker coordinate={{ latitude: value.lat, longitude: value.lng }} pinColor={colors.luz.entardecer} />}
     </MapView>
   );
 }

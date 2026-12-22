@@ -1,5 +1,6 @@
-import { AuthChooser } from '../../src/components/AuthChooser';
+import { Entrada } from '../../src/components/Entrada';
 
+/** Aberta por visitantes que decidem participar; volta para onde estavam. */
 export default function Cadastro() {
-  return <AuthChooser mode="cadastro" />;
+  return <Entrada voltar />;
 }

@@ -7,6 +7,12 @@
 4. No Supabase, em **Authentication → URL Configuration**, coloque o domínio em *Site URL* e adicione
    `https://seu-dominio/auth/callback` em *Redirect URLs* (necessário para confirmação de e-mail e recuperação de senha).
 
+## App no navegador (Vercel)
+
+Versão do app para testar no celular sem instalar nada. É um segundo projeto na Vercel, com **Root Directory** `apps/mobile`;
+o resto vem de `apps/mobile/vercel.json`. No navegador não há mapa nem o "Entrar com Apple" nativo.
+Para a confirmação de e-mail voltar ao app, cadastre `https://ENDERECO/auth/callback` em *Redirect URLs* no Supabase.
+
 ## App (EAS)
 ```bash
 cd apps/mobile

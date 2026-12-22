@@ -30,6 +30,7 @@ import {
   type Sport,
   type SportPick,
 } from '@partiu/shared';
+import { SportIcon } from '@/components/Icon';
 import { supabaseBrowser } from '@/lib/supabase';
 import { Avatar, ErrorText } from '@/components/ui';
 
@@ -111,9 +112,9 @@ export function ProfileEditor({ athlete, sports, email }: { athlete: AthleteProf
         <div className="panel p-5">
           <p className="font-semibold">Seu perfil está {completeness.score}% completo</p>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-linha" role="progressbar" aria-valuenow={completeness.score} aria-valuemin={0} aria-valuemax={100}>
-            <div className="h-full bg-quadra" style={{ width: `${completeness.score}%` }} />
+            <div className="h-full bg-acao" style={{ width: `${completeness.score}%` }} />
           </div>
-          <p className="mt-2 text-sm text-meio-fio">Falta: {completeness.missing.join(', ').toLowerCase()}.</p>
+          <p className="mt-2 text-sm text-apoio">Falta: {completeness.missing.join(', ').toLowerCase()}.</p>
         </div>
       )}
 
@@ -124,7 +125,7 @@ export function ProfileEditor({ athlete, sports, email }: { athlete: AthleteProf
           <div className="flex flex-wrap items-center gap-6">
             <label className="flex cursor-pointer flex-col items-center gap-2">
               <Avatar name={f.full_name} url={f.avatar_url} size={88} />
-              <span className="text-sm font-semibold text-quadra">Trocar foto</span>
+              <span className="text-sm link">Trocar foto</span>
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
@@ -133,13 +134,13 @@ export function ProfileEditor({ athlete, sports, email }: { athlete: AthleteProf
               />
             </label>
             <label className="flex flex-1 cursor-pointer flex-col gap-2">
-              <span className="block h-24 overflow-hidden rounded-xl bg-gradient-to-br from-quadra to-asfalto">
+              <span className="block h-24 overflow-hidden rounded-xl bg-fundo">
                 {f.cover_url && (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={f.cover_url} alt="" className="h-full w-full object-cover" />
                 )}
               </span>
-              <span className="text-sm font-semibold text-quadra">Trocar capa</span>
+              <span className="text-sm link">Trocar capa</span>
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
@@ -153,7 +154,7 @@ export function ProfileEditor({ athlete, sports, email }: { athlete: AthleteProf
         <fieldset className="panel grid gap-5 p-6 sm:grid-cols-2">
           <legend className="sr-only">Quem é você</legend>
           <h2 className="text-3xl sm:col-span-2">Quem é você</h2>
-          <p className="text-sm text-meio-fio sm:col-span-2">{email}</p>
+          <p className="text-sm text-apoio sm:col-span-2">{email}</p>
           <label className="field">
             <span>Nome</span>
             <input className="input" value={f.full_name} onChange={(e) => set('full_name', e.target.value)} required />
@@ -187,7 +188,7 @@ export function ProfileEditor({ athlete, sports, email }: { athlete: AthleteProf
         <fieldset className="panel flex flex-col gap-4 p-6">
           <legend className="sr-only">Esportes</legend>
           <h2 className="text-3xl">Esportes</h2>
-          <p className="text-sm text-meio-fio">O primeiro da lista é o principal.</p>
+          <p className="text-sm text-apoio">O primeiro da lista é o principal.</p>
           <div className="flex flex-wrap gap-2">
             {sports.map((s) => {
               const on = picks.some((x) => x.sport_id === s.id);
@@ -199,7 +200,7 @@ export function ProfileEditor({ athlete, sports, email }: { athlete: AthleteProf
                   aria-pressed={on}
                   onClick={() => setPicks((a) => (on ? a.filter((x) => x.sport_id !== s.id) : [...a, { sport_id: s.id, level: 'iniciante' }]))}
                 >
-                  {s.emoji} {s.name}
+                  <SportIcon slug={s.slug} size={20} /> {s.name}
                 </button>
               );
             })}
@@ -209,7 +210,7 @@ export function ProfileEditor({ athlete, sports, email }: { athlete: AthleteProf
             return (
               <div key={pk.sport_id} className="grid items-end gap-3 border-t border-linha pt-3 sm:grid-cols-[1.2fr_1fr_7rem_auto]">
                 <span className="font-semibold">
-                  {sp?.emoji} {sp?.name} {i === 0 && <span className="tag ml-1">principal</span>}
+                  <SportIcon slug={sp?.slug} size={24} /> {sp?.name} {i === 0 && <span className="tag ml-1">principal</span>}
                 </span>
                 <label className="field">
                   <span className="sr-only">Nível</span>
@@ -235,7 +236,7 @@ export function ProfileEditor({ athlete, sports, email }: { athlete: AthleteProf
                   />
                 </label>
                 {i > 0 ? (
-                  <button type="button" className="text-sm font-semibold text-quadra" onClick={() => setPicks((a) => [pk, ...a.filter((x) => x.sport_id !== pk.sport_id)])}>
+                  <button type="button" className="text-sm link" onClick={() => setPicks((a) => [pk, ...a.filter((x) => x.sport_id !== pk.sport_id)])}>
                     Tornar principal
                   </button>
                 ) : (
@@ -278,7 +279,7 @@ export function ProfileEditor({ athlete, sports, email }: { athlete: AthleteProf
             <label key={q.prompt_key} className="field">
               <span className="flex justify-between gap-3">
                 {PROFILE_PROMPTS.find((x) => x.key === q.prompt_key)?.label}
-                <button type="button" className="text-sm text-alerta" onClick={() => setPrompts((a) => a.filter((_, j) => j !== i))}>
+                <button type="button" className="text-sm text-erro" onClick={() => setPrompts((a) => a.filter((_, j) => j !== i))}>
                   Remover
                 </button>
               </span>
@@ -314,16 +315,16 @@ export function ProfileEditor({ athlete, sports, email }: { athlete: AthleteProf
             <input className="input" value={f.strava_url ?? ''} onChange={(e) => set('strava_url', e.target.value)} placeholder="https://www.strava.com/athletes/…" />
           </label>
           <label className="flex items-start gap-3 sm:col-span-2">
-            <input type="checkbox" className="mt-1 h-5 w-5 accent-[#0f5b45]" checked={f.visibility === 'groups'} onChange={(e) => set('visibility', e.target.checked ? 'groups' : 'public')} />
+            <input type="checkbox" className="mt-1 h-5 w-5 accent-acao" checked={f.visibility === 'groups'} onChange={(e) => set('visibility', e.target.checked ? 'groups' : 'public')} />
             <span>
               <strong>Perfil completo só para minha turma</strong>
-              <span className="block text-sm text-meio-fio">Recordes, fotos e estatísticas ficam visíveis só para quem está nos mesmos grupos. Nome, foto e cidade continuam públicos.</span>
+              <span className="block text-sm text-apoio">Recordes, fotos e estatísticas ficam visíveis só para quem está nos mesmos grupos. Nome, foto e cidade continuam públicos.</span>
             </span>
           </label>
         </fieldset>
 
         <ErrorText>{error}</ErrorText>
-        {ok && <p className="rounded-lg bg-quadra-claro px-3 py-2 font-medium text-quadra">{ok}</p>}
+        {ok && <p className="rounded-lg bg-superficie px-3 py-2 font-semibold">{ok}</p>}
         <button className="btn btn-primary self-start" disabled={busy}>
           {busy ? 'Salvando…' : 'Salvar perfil'}
         </button>
@@ -379,16 +380,16 @@ function RecordsEditor({ athlete, sports, onChange }: { athlete: AthleteProfile;
         {athlete.records.map((r) => (
           <li key={r.id} className="flex items-center gap-3 py-2">
             <span className="flex-1">
-              <strong>{r.title}</strong> {r.featured && '⭐'}
-              <span className="block text-sm text-meio-fio">{[r.sport?.name, r.event_name, r.achieved_on].filter(Boolean).join(' · ')}</span>
+              <strong>{r.title}</strong> {r.featured && <span className="text-sm text-apoio">em destaque</span>}
+              <span className="block text-sm text-apoio">{[r.sport?.name, r.event_name, r.achieved_on].filter(Boolean).join(', ')}</span>
             </span>
-            <span className="font-display text-2xl font-bold">{formatRecordValue(r)}</span>
-            <button type="button" className="text-sm text-alerta" onClick={() => deleteRecord(sb, r.id).then(onChange)}>
+            <span className="font-titulo text-2xl font-bold">{formatRecordValue(r)}</span>
+            <button type="button" className="text-sm text-erro" onClick={() => deleteRecord(sb, r.id).then(onChange)}>
               Remover
             </button>
           </li>
         ))}
-        {athlete.records.length === 0 && <li className="py-2 text-meio-fio">Nenhum recorde ainda.</li>}
+        {athlete.records.length === 0 && <li className="py-2 text-apoio">Nenhum recorde ainda.</li>}
       </ul>
       <form onSubmit={add} className="grid gap-3 border-t border-linha pt-4 sm:grid-cols-2">
         <label className="field">
@@ -397,7 +398,7 @@ function RecordsEditor({ athlete, sports, onChange }: { athlete: AthleteProfile;
             <option value="">Nenhuma</option>
             {sports.map((s) => (
               <option key={s.id} value={s.id}>
-                {s.emoji} {s.name}
+                {s.name}
               </option>
             ))}
           </select>
@@ -455,7 +456,7 @@ function RecordsEditor({ athlete, sports, onChange }: { athlete: AthleteProfile;
           <input className="input" value={proof} onChange={(e) => setProof(e.target.value)} placeholder="https://…" />
         </label>
         <label className="flex items-center gap-2 font-medium">
-          <input type="checkbox" className="h-5 w-5 accent-[#0f5b45]" checked={featured} onChange={(e) => setFeatured(e.target.checked)} />
+          <input type="checkbox" className="h-5 w-5 accent-acao" checked={featured} onChange={(e) => setFeatured(e.target.checked)} />
           Destacar no topo
         </label>
         <div className="sm:col-span-2">

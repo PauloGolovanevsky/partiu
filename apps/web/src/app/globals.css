@@ -1,41 +1,48 @@
 @import 'tailwindcss';
 
-@theme {
-  --color-quadra: #0f5b45;
-  --color-quadra-escuro: #0a4434;
-  --color-quadra-claro: #dcebe4;
-  --color-faixa: #f5c518;
-  --color-asfalto: #22272b;
-  --color-concreto: #eef1ee;
-  --color-papel: #ffffff;
-  --color-meio-fio: #5e6a66;
-  --color-linha: #d5dbd6;
-  --color-alerta: #b3261e;
+/* As cores vêm de packages/shared/src/design.ts, injetadas no layout. Regras de uso: docs/design-system.md */
+@theme inline {
+  --color-fundo: var(--fundo);
+  --color-superficie: var(--superficie);
+  --color-linha: var(--linha);
+  --color-contorno: var(--contorno);
+  --color-texto: var(--texto);
+  --color-apoio: var(--apoio);
+  --color-acao: var(--acao);
+  --color-sobre-acao: var(--sobre-acao);
+  --color-erro: var(--erro);
 
-  --font-sans: 'Barlow', system-ui, sans-serif;
-  --font-display: 'Barlow Condensed', 'Barlow', system-ui, sans-serif;
+  --font-sans: 'Mona Sans Variable', 'Helvetica Neue', Arial, sans-serif;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
 }
 
 @layer base {
   html {
-    color: var(--color-asfalto);
-    background: var(--color-concreto);
+    color: var(--texto);
+    background: var(--fundo);
+    font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
   }
   body {
     font-size: 1.0625rem;
-    line-height: 1.55;
+    line-height: 1.5;
   }
   h1,
   h2,
   h3 {
-    font-family: var(--font-display);
     font-weight: 700;
-    line-height: 1.05;
-    letter-spacing: -0.005em;
+    font-stretch: 112%;
+    line-height: 1.08;
+    letter-spacing: -0.022em;
+    text-wrap: balance;
+  }
+  button,
+  select {
+    cursor: pointer;
   }
   :focus-visible {
-    outline: 3px solid var(--color-faixa);
+    outline: 3px solid var(--luz-noite);
     outline-offset: 2px;
     border-radius: 4px;
   }
@@ -50,133 +57,179 @@
 }
 
 @layer components {
+  .font-titulo {
+    font-weight: 700;
+    font-stretch: 106%;
+    letter-spacing: -0.02em;
+  }
+  /* hora do treino e recordes */
+  .numero {
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.045em;
+  }
+  .link {
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-color: var(--contorno);
+    text-underline-offset: 3px;
+  }
+  .link:hover {
+    text-decoration-color: currentColor;
+  }
+
   .btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.5rem;
-    border-radius: 999px;
-    padding: 0.65rem 1.25rem;
-    font-weight: 600;
+    gap: 0.6rem;
+    min-height: 52px;
+    border-radius: 12px;
+    padding: 0 1.4rem;
+    font-weight: 700;
     line-height: 1.2;
-    transition: background-color 120ms, color 120ms, border-color 120ms;
     white-space: nowrap;
+    transition: opacity 120ms, border-color 120ms;
+  }
+  .btn:hover:not(:disabled) {
+    opacity: 0.85;
   }
   .btn:disabled {
-    opacity: 0.55;
+    opacity: 0.45;
     cursor: not-allowed;
   }
   .btn-primary {
-    background: var(--color-quadra);
-    color: white;
-  }
-  .btn-primary:hover:not(:disabled) {
-    background: var(--color-quadra-escuro);
-  }
-  .btn-faixa {
-    background: var(--color-faixa);
-    color: var(--color-asfalto);
-  }
-  .btn-faixa:hover:not(:disabled) {
-    background: #e2b40c;
+    background: var(--acao);
+    color: var(--sobre-acao);
   }
   .btn-ghost {
-    border: 1.5px solid var(--color-linha);
-    background: var(--color-papel);
-    color: var(--color-asfalto);
-  }
-  .btn-ghost:hover:not(:disabled) {
-    border-color: var(--color-asfalto);
+    border: 1px solid var(--contorno);
+    color: var(--texto);
   }
   .btn-sm {
-    padding: 0.4rem 0.85rem;
-    font-size: 0.9rem;
+    min-height: 44px;
+    padding: 0 1rem;
+    font-size: 0.95rem;
   }
 
   .field {
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
+    gap: 0.5rem;
   }
   .field > span {
     font-weight: 600;
     font-size: 0.95rem;
   }
   .field small {
-    color: var(--color-meio-fio);
-    font-size: 0.85rem;
+    color: var(--apoio);
+    font-size: 0.875rem;
   }
   .input {
     width: 100%;
-    border: 1.5px solid var(--color-linha);
-    background: var(--color-papel);
-    border-radius: 10px;
-    padding: 0.6rem 0.8rem;
+    min-height: 52px;
+    border: 1px solid transparent;
+    background: var(--superficie);
+    color: var(--texto);
+    border-radius: 12px;
+    padding: 0.7rem 1rem;
     font: inherit;
+  }
+  .input::placeholder {
+    color: var(--apoio);
   }
   .input:focus {
     outline: none;
-    border-color: var(--color-quadra);
-    box-shadow: 0 0 0 3px var(--color-quadra-claro);
+    border-color: var(--texto);
+  }
+  .panel .input {
+    background: var(--fundo);
   }
 
   .chip {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
-    border-radius: 999px;
-    border: 1.5px solid var(--color-linha);
-    background: var(--color-papel);
-    padding: 0.3rem 0.8rem;
-    font-size: 0.92rem;
-    font-weight: 500;
+    gap: 0.5rem;
+    min-height: 44px;
+    border-radius: 12px;
+    border: 1px solid var(--contorno);
+    padding: 0 0.9rem;
+    font-size: 0.95rem;
+    font-weight: 600;
   }
   .chip[aria-pressed='true'] {
-    background: var(--color-asfalto);
-    border-color: var(--color-asfalto);
-    color: white;
+    background: var(--acao);
+    border-color: var(--acao);
+    color: var(--sobre-acao);
+  }
+  .chip:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  /* presença confirmada: a cor da hora do treino */
+  .chip[aria-pressed='true'][data-luz='amanhecer'] {
+    background: var(--luz-amanhecer);
+    border-color: var(--luz-amanhecer);
+    color: var(--sobre-luz);
+  }
+  .chip[aria-pressed='true'][data-luz='dia'] {
+    background: var(--luz-dia);
+    border-color: var(--luz-dia);
+    color: var(--sobre-luz);
+  }
+  .chip[aria-pressed='true'][data-luz='entardecer'] {
+    background: var(--luz-entardecer);
+    border-color: var(--luz-entardecer);
+    color: var(--sobre-luz);
+  }
+  .chip[aria-pressed='true'][data-luz='noite'] {
+    background: var(--luz-noite);
+    border-color: var(--luz-noite);
+    color: var(--sobre-luz);
   }
 
   .tag {
-    display: inline-flex;
-    align-items: center;
-    border-radius: 6px;
-    background: var(--color-concreto);
-    padding: 0.1rem 0.5rem;
-    font-size: 0.82rem;
+    font-size: 0.9rem;
     font-weight: 600;
-    color: var(--color-meio-fio);
+    color: var(--apoio);
   }
 
+  /* só para o que se edita ou se decide; conteúdo fica direto no fundo */
   .panel {
-    background: var(--color-papel);
-    border-radius: 16px;
-    border: 1px solid var(--color-linha);
+    background: var(--superficie);
+    border: 1px solid transparent;
+    border-radius: 12px;
   }
 
-  /* Quadro de saídas: a peça de assinatura do Partiu */
-  .board {
-    background: var(--color-asfalto);
-    color: #f4f6f4;
-    border-radius: 14px;
-    font-family: var(--font-display);
+  /* foto que se dissolve no fundo escuro, com o texto embaixo */
+  .hero {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    background: var(--fundo);
+    color: var(--texto);
+    overflow: hidden;
   }
-  .board-row {
-    display: grid;
-    grid-template-columns: 4.5rem 1fr auto;
-    gap: 1rem;
-    align-items: baseline;
-    padding: 0.7rem 1.1rem;
-    border-top: 1px solid #343a3f;
+  .hero > img {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
-  .board-time {
-    color: var(--color-faixa);
-    font-size: 1.6rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
+  .hero::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(to bottom, rgb(13 16 20 / 0.35), rgb(13 16 20 / 0.1) 25%, rgb(13 16 20 / 0.82) 72%, #0d1014);
   }
 }
 
 .leaflet-container {
   font-family: var(--font-sans);
+  z-index: 0;
 }

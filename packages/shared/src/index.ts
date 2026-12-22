@@ -4,3 +4,5 @@ export * from './format';
 export * from './validation';
 export * from './api';
 export * from './profile';
+export * from './design';
+export * from './icons';

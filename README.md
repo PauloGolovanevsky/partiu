@@ -38,6 +38,7 @@ A URL e a chave publicável do Supabase já vêm no código. Para usar outro pro
 ## Documentação
 
 - [Arquitetura](docs/arquitetura.md)
+- [Design system](docs/design-system.md)
 - [Banco de dados](docs/banco-de-dados.md)
 - [Autenticação](docs/autenticacao.md)
 - [Deploy](docs/deploy.md)

@@ -111,38 +111,38 @@ export function AuthForm() {
   const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
 
   return (
-    <div className="panel p-7">
+    <div>
       <h1 className="text-4xl">{isSignup ? 'Crie sua conta' : 'Entrar no Partiu'}</h1>
-      <p className="mt-1 text-meio-fio">{isSignup ? 'Grátis. Depois é só escolher seus esportes.' : 'Entre do mesmo jeito que criou a conta.'}</p>
+      <p className="mt-1 text-apoio">{isSignup ? 'Grátis. Depois é só escolher seus esportes.' : 'Entre do mesmo jeito que criou a conta.'}</p>
 
       {step === 'escolha' && (
         <div className="mt-6 flex flex-col gap-3">
-          <button type="button" onClick={() => social('google')} disabled={busy} className="btn btn-ghost w-full rounded-lg">
+          <button type="button" onClick={() => social('google')} disabled={busy} className="btn btn-primary w-full">
             <GoogleMark /> Continuar com Google
           </button>
-          <button type="button" onClick={() => social('apple')} disabled={busy} className="btn w-full rounded-lg bg-black text-white hover:bg-black/85">
+          <button type="button" onClick={() => social('apple')} disabled={busy} className="btn btn-primary w-full">
             <AppleMark /> Continuar com Apple
           </button>
-          <div className="my-2 flex items-center gap-3 text-sm text-meio-fio">
+          <div className="my-2 flex items-center gap-3 text-sm text-apoio">
             <span className="h-px flex-1 bg-linha" /> ou com e-mail <span className="h-px flex-1 bg-linha" />
           </div>
           <label className="field">
             <span>E-mail</span>
             <input className="input" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
           </label>
-          <button type="button" className="btn btn-primary w-full rounded-lg" disabled={!validEmail} onClick={() => setStep('senha')}>
+          <button type="button" className="btn btn-ghost w-full" disabled={!validEmail} onClick={() => setStep('senha')}>
             {isSignup ? 'Continuar' : 'Entrar com senha'}
           </button>
-          <button type="button" className="btn btn-ghost w-full rounded-lg" disabled={!validEmail || busy} onClick={sendCode}>
+          <button type="button" className="btn btn-ghost w-full" disabled={!validEmail || busy} onClick={sendCode}>
             Receber código por e-mail
           </button>
-          <p className="text-xs text-meio-fio">Com o código você entra sem senha. Se ainda não tiver conta, ela é criada na hora.</p>
+          <p className="text-xs text-apoio">Com o código você entra sem senha. Se ainda não tiver conta, ela é criada na hora.</p>
         </div>
       )}
 
       {step === 'senha' && (
         <form onSubmit={withPassword} className="mt-6 flex flex-col gap-4">
-          <p className="text-sm text-meio-fio">{email}</p>
+          <p className="text-sm text-apoio">{email}</p>
           {isSignup && (
             <label className="field">
               <span>Seu nome</span>
@@ -163,11 +163,11 @@ export function AuthForm() {
             />
             {isSignup && <small>Mínimo de 8 caracteres.</small>}
           </label>
-          <button className="btn btn-primary rounded-lg" disabled={busy}>
+          <button className="btn btn-primary" disabled={busy}>
             {busy ? 'Aguarde…' : isSignup ? 'Criar conta' : 'Entrar'}
           </button>
           {!isSignup && (
-            <button type="button" className="text-left text-sm text-meio-fio underline" onClick={() => setStep('recuperar')}>
+            <button type="button" className="text-left text-sm text-apoio underline" onClick={() => setStep('recuperar')}>
               Esqueci minha senha
             </button>
           )}
@@ -179,7 +179,7 @@ export function AuthForm() {
           <label className="field">
             <span>Código de 6 dígitos</span>
             <input
-              className="input text-center font-display text-4xl tracking-[0.5em]"
+              className="input text-center font-titulo text-4xl tracking-[0.5em]"
               inputMode="numeric"
               autoComplete="one-time-code"
               maxLength={6}
@@ -188,10 +188,10 @@ export function AuthForm() {
               autoFocus
             />
           </label>
-          <button className="btn btn-primary rounded-lg" disabled={busy || code.length < 6}>
+          <button className="btn btn-primary" disabled={busy || code.length < 6}>
             Confirmar
           </button>
-          <button type="button" className="text-left text-sm text-meio-fio underline" onClick={sendCode} disabled={busy}>
+          <button type="button" className="text-left text-sm text-apoio underline" onClick={sendCode} disabled={busy}>
             Reenviar código
           </button>
         </form>
@@ -200,7 +200,7 @@ export function AuthForm() {
       {step === 'recuperar' && (
         <form onSubmit={reset} className="mt-6 flex flex-col gap-4">
           <p>Vamos enviar um link para {email}.</p>
-          <button className="btn btn-primary rounded-lg" disabled={busy}>
+          <button className="btn btn-primary" disabled={busy}>
             Enviar link
           </button>
         </form>
@@ -208,12 +208,12 @@ export function AuthForm() {
 
       <div className="mt-4 flex flex-col gap-3">
         <ErrorText>{error}</ErrorText>
-        {notice && <p className="rounded-lg bg-quadra-claro px-3 py-2 text-sm font-medium text-quadra">{notice}</p>}
+        {notice && <p className="rounded-lg bg-superficie px-3 py-2 text-sm font-semibold">{notice}</p>}
       </div>
 
       <div className="mt-5 flex flex-col gap-1 text-sm">
         {step !== 'escolha' && (
-          <button className="text-left font-semibold text-quadra" onClick={() => setStep('escolha')}>
+          <button className="text-left link" onClick={() => setStep('escolha')}>
             Voltar para as opções
           </button>
         )}
@@ -225,11 +225,11 @@ export function AuthForm() {
           }}
         >
           {isSignup ? 'Já tem conta? ' : 'Ainda não tem conta? '}
-          <strong className="text-quadra">{isSignup ? 'Entrar' : 'Criar conta'}</strong>
+          <strong className="text-texto underline">{isSignup ? 'Entrar' : 'Criar conta'}</strong>
         </button>
       </div>
       {isSignup && (
-        <p className="mt-4 text-xs text-meio-fio">
+        <p className="mt-4 text-xs text-apoio">
           Ao continuar, você concorda com os <a href="/termos" className="underline">Termos e a Política de Privacidade</a>.
         </p>
       )}

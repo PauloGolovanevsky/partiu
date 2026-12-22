@@ -20,8 +20,8 @@ export default async function GerenciarPage({ params }: { params: Promise<{ slug
   const [sports, whatsapp] = await Promise.all([listSports(sb), getGroupWhatsapp(sb, group.id)]);
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-10">
-      <a href={`/g/${slug}`} className="font-semibold text-quadra">
+    <div className="mx-auto max-w-4xl px-5 py-10">
+      <a href={`/g/${slug}`} className="link">
         Voltar para o grupo
       </a>
       <h1 className="mt-2 text-5xl">Gerenciar {group.name}</h1>

@@ -1,15 +1,17 @@
 import { useCallback, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
-import { Link, router, useFocusEffect } from 'expo-router';
-import { ROLE_LABELS, getMyGroups } from '@partiu/shared';
+import { FlatList, Pressable, RefreshControl, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { ROLE_LABELS, formatMembers, getMyGroups } from '@partiu/shared';
 import { supabase } from '../../src/lib/supabase';
 import { useAuth } from '../../src/lib/auth';
-import { Button, H, Tag, Txt } from '../../src/components/ui';
-import { colors } from '../../src/theme';
+import { SportIcon } from '../../src/components/Icon';
+import { Button, Foto, Txt, Vazio } from '../../src/components/ui';
+import { GUTTER, radius, useColors } from '../../src/theme';
 
 type Item = Awaited<ReturnType<typeof getMyGroups>>[number];
 
 export default function Grupos() {
+  const colors = useColors();
   const { user } = useAuth();
   const [items, setItems] = useState<Item[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -27,21 +29,24 @@ export default function Grupos() {
 
   if (!user)
     return (
-      <View style={{ padding: 20, gap: 12 }}>
-        <H>Seus grupos aparecem aqui</H>
-        <Button label="Entrar" onPress={() => router.push('/entrar')} />
+      <View style={{ padding: GUTTER }}>
+        <Vazio title="Seus grupos aparecem aqui" text="Entre na sua conta para ver a agenda e conversar com a turma.">
+          <Button label="Entrar" onPress={() => router.push('/entrar')} />
+        </Vazio>
       </View>
     );
 
+  const list = (items ?? []).filter((i) => i.group);
+
   return (
     <FlatList
-      data={(items ?? []).filter((i) => i.group)}
+      data={list}
       keyExtractor={(i) => i.group!.id}
-      contentContainerStyle={{ paddingBottom: 24 }}
-      ItemSeparatorComponent={() => <View style={{ height: 1, backgroundColor: colors.linha, marginLeft: 76 }} />}
+      contentContainerStyle={{ padding: GUTTER, gap: 20 }}
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
+          tintColor={colors.apoio}
           onRefresh={async () => {
             setRefreshing(true);
             await load();
@@ -49,39 +54,41 @@ export default function Grupos() {
           }}
         />
       }
-      ListHeaderComponent={
-        <View style={{ padding: 16, flexDirection: 'row', gap: 8 }}>
-          <Button label="Encontrar grupos" variant="outline" small onPress={() => router.push('/explorar')} style={{ flex: 1 }} />
-          <Button label="Criar grupo" small onPress={() => router.push('/criar')} style={{ flex: 1 }} />
-        </View>
-      }
+      ListFooterComponent={list.length ? <Button label="Encontrar mais grupos" variant="outline" onPress={() => router.push('/explorar')} style={{ marginTop: 12 }} /> : undefined}
       ListEmptyComponent={
         items ? (
-          <View style={{ padding: 16, gap: 8 }}>
-            <H size={24}>Nenhum grupo ainda</H>
-            <Txt muted>Entre em um grupo para ver a agenda e conversar com a turma.</Txt>
-          </View>
+          <Vazio title="Você ainda não tem turma" text="Entre em um grupo para ver a agenda, confirmar presença e conversar.">
+            <Button label="Explorar grupos" onPress={() => router.push('/explorar')} />
+            <Button label="Criar um grupo" variant="outline" onPress={() => router.push('/criar')} />
+          </Vazio>
         ) : undefined
       }
       renderItem={({ item }) => {
         const g = item.group!;
+        const papel = item.status === 'pending' ? 'Aguardando aprovação' : item.role !== 'member' ? ROLE_LABELS[item.role] : null;
         return (
-          <Link href={`/g/${g.slug}`} asChild>
-            <Pressable style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12, backgroundColor: pressed ? colors.concreto : colors.papel })}>
-              <View style={{ width: 48, height: 48, borderRadius: 10, backgroundColor: colors.concreto, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ fontSize: 26 }}>{g.sport?.emoji}</Text>
-              </View>
-              <View style={{ flex: 1 }}>
-                <Txt weight="bold" numberOfLines={1}>
+            <Pressable accessibilityRole="link" onPress={() => router.push(`/g/${g.slug}`)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 16, opacity: pressed ? 0.7 : 1 })}>
+              {g.cover_url ? (
+                <Foto url={g.cover_url} luz="dia" style={{ width: 64, height: 64, borderRadius: radius.foto }} />
+              ) : (
+                <View style={{ width: 64, height: 64, borderRadius: radius.foto, backgroundColor: colors.superficie, alignItems: 'center', justifyContent: 'center' }}>
+                  <SportIcon slug={g.sport?.slug} size={30} />
+                </View>
+              )}
+              <View style={{ flex: 1, gap: 3 }}>
+                <Txt weight="bold" size={18} numberOfLines={1}>
                   {g.name}
                 </Txt>
-                <Txt muted style={{ fontSize: 13 }}>
-                  {g.neighborhood || g.city} · {g.member_count} membros
+                <Txt muted size={15} numberOfLines={1}>
+                  {[g.neighborhood || g.city, formatMembers(g.member_count)].join(', ')}
                 </Txt>
+                {papel ? (
+                  <Txt weight="semibold" size={14}>
+                    {papel}
+                  </Txt>
+                ) : null}
               </View>
-              {item.status === 'pending' ? <Tag label="Aguardando" tone="yellow" /> : item.role !== 'member' ? <Tag label={ROLE_LABELS[item.role]} tone="green" /> : null}
             </Pressable>
-          </Link>
         );
       }}
     />

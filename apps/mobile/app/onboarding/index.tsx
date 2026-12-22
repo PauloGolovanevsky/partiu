@@ -7,7 +7,6 @@ import { supabase } from '../../src/lib/supabase';
 import { pickAndUpload } from '../../src/lib/media';
 import { OnboardingFrame } from '../../src/components/OnboardingFrame';
 import { Avatar, ErrorText, Field, Txt } from '../../src/components/ui';
-import { colors } from '../../src/theme';
 
 /** Etapa 1: quem é você (foto, nome, @ e lema). */
 export default function StepPerfil() {
@@ -73,8 +72,8 @@ export default function StepPerfil() {
       disabled={name.trim().length < 2 || available === false || !usernameSchema.safeParse(username).success}
     >
       <Pressable accessibilityRole="button" accessibilityLabel="Escolher foto de perfil" onPress={pick} style={{ alignSelf: 'center', alignItems: 'center', gap: 8 }}>
-        <Avatar name={name || '?'} url={avatar} size={104} />
-        <Txt weight="semibold" style={{ color: colors.quadra }}>
+        <Avatar name={name || '?'} url={avatar} size={112} />
+        <Txt weight="semibold">
           {avatar ? 'Trocar foto' : 'Adicionar foto'}
         </Txt>
       </Pressable>

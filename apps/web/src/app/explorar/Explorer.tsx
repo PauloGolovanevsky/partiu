@@ -37,6 +37,7 @@ export function Explorer({ sports }: { sports: Sport[] }) {
   const radius = Number(params.get('raio') ?? 25);
   const view = params.get('ver') === 'mapa' ? 'mapa' : 'lista';
 
+  const [filtros, setFiltros] = useState(false);
   const [query, setQuery] = useState(q);
   const [results, setResults] = useState<GroupSearchResult[] | null>(null);
   const [error, setError] = useState('');
@@ -91,7 +92,7 @@ export function Explorer({ sports }: { sports: Sport[] }) {
   const toggle = (key: string, on: boolean) => update({ [key]: on ? null : '1' });
 
   return (
-    <div className="mt-6 grid gap-8 lg:grid-cols-[280px_1fr]">
+    <div className="mt-6 grid gap-8 lg:grid-cols-[320px_1fr]">
       <aside aria-label="Filtros" className="flex flex-col gap-5">
         <form
           onSubmit={(e) => {
@@ -104,10 +105,15 @@ export function Explorer({ sports }: { sports: Sport[] }) {
             Buscar por nome, bairro ou cidade
           </label>
           <input id="busca" className="input" placeholder="Nome, bairro ou cidade" value={query} onChange={(e) => setQuery(e.target.value)} />
-          <button className="btn btn-primary btn-sm">Buscar</button>
+          <button className="btn btn-primary">Buscar</button>
         </form>
+        <button type="button" className="btn btn-ghost btn-sm lg:hidden" aria-expanded={filtros} aria-controls="filtros" onClick={() => setFiltros((v) => !v)}>
+          {filtros ? 'Fechar filtros' : 'Filtros e localização'}
+        </button>
 
-        <div className="panel flex flex-col gap-2 p-4">
+        <div id="filtros" className={`${filtros ? 'flex' : 'hidden'} flex-col gap-5 lg:flex`}>
+
+        <div className="flex flex-col gap-2">
           <p className="font-semibold">Perto de mim</p>
           {geo.coords ? (
             <label className="field">
@@ -126,7 +132,7 @@ export function Explorer({ sports }: { sports: Sport[] }) {
             </button>
           )}
           {geo.status === 'denied' && (
-            <p className="text-sm text-meio-fio">Localização bloqueada no navegador. Busque pelo bairro ou cidade.</p>
+            <p className="text-sm text-apoio">Localização bloqueada no navegador. Busque pelo bairro ou cidade.</p>
           )}
         </div>
 
@@ -136,7 +142,7 @@ export function Explorer({ sports }: { sports: Sport[] }) {
             <option value="">Todas</option>
             {sports.map((s) => (
               <option key={s.id} value={s.slug}>
-                {s.emoji} {s.name}
+                {s.name}
               </option>
             ))}
           </select>
@@ -175,21 +181,22 @@ export function Explorer({ sports }: { sports: Sport[] }) {
             Só mulheres
           </button>
           <button type="button" className="chip" aria-pressed={free} onClick={() => toggle('gratis', free)}>
-            Gratuitos
+            Gratuito
           </button>
         </fieldset>
+        </div>
       </aside>
 
       <section aria-live="polite" aria-busy={results === null}>
         <div className="mb-4 flex items-center justify-between gap-3">
-          <p className="text-meio-fio">
+          <p className="text-apoio">
             {results === null ? 'Buscando grupos…' : results.length === 1 ? '1 grupo encontrado' : `${results.length} grupos encontrados`}
           </p>
-          <div className="flex gap-1 rounded-full border border-linha bg-papel p-1" role="group" aria-label="Visualização">
-            <button className="chip border-0" aria-pressed={view === 'lista'} onClick={() => update({ ver: null })}>
+          <div className="flex gap-2" role="group" aria-label="Visualização">
+            <button className="chip" aria-pressed={view === 'lista'} onClick={() => update({ ver: null })}>
               Lista
             </button>
-            <button className="chip border-0" aria-pressed={view === 'mapa'} onClick={() => update({ ver: 'mapa' })}>
+            <button className="chip" aria-pressed={view === 'mapa'} onClick={() => update({ ver: 'mapa' })}>
               Mapa
             </button>
           </div>
@@ -197,7 +204,7 @@ export function Explorer({ sports }: { sports: Sport[] }) {
         <ErrorText>{error}</ErrorText>
         {results && results.length === 0 && !error && (
           <EmptyState title="Nenhum grupo com esses filtros">
-            <p className="text-meio-fio">Tente aumentar o raio ou tirar algum filtro. Se a sua turma ainda não está aqui, cadastre-a.</p>
+            <p className="text-apoio">Tente aumentar o raio ou tirar algum filtro. Se a sua turma ainda não está aqui, cadastre-a.</p>
             <Link href="/criar" className="btn btn-primary">
               Criar um grupo
             </Link>
@@ -205,7 +212,7 @@ export function Explorer({ sports }: { sports: Sport[] }) {
         )}
         {results && results.length > 0 && view === 'mapa' && <GroupsMap groups={results} center={center} />}
         {results && results.length > 0 && view === 'lista' && (
-          <ul className="grid gap-4 md:grid-cols-2">
+          <ul className="grid gap-x-10 gap-y-7 md:grid-cols-2">
             {results.map((g) => (
               <li key={g.id} className="flex">
                 <GroupCard g={g} />

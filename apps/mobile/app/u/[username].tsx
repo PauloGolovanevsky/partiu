@@ -1,17 +1,23 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getAthleteProfile, getProfileByUsername, type AthleteProfile } from '@partiu/shared';
 import { supabase } from '../../src/lib/supabase';
 import { useAuth } from '../../src/lib/auth';
 import { AthleteProfileView } from '../../src/components/AthleteProfileView';
-import { H, Txt } from '../../src/components/ui';
+import { Button, Carregando, Vazio } from '../../src/components/ui';
+import { GUTTER, useBarraClara, useColors } from '../../src/theme';
 
 /** Perfil público de outro atleta (aberto também por link compartilhado). */
 export default function PerfilPublico() {
+  const colors = useColors();
+  const insets = useSafeAreaInsets();
   const { username } = useLocalSearchParams<{ username: string }>();
   const { user } = useAuth();
   const [data, setData] = useState<AthleteProfile | null | undefined>(undefined);
+
+  useBarraClara(!!data);
 
   const load = useCallback(async () => {
     const p = await getProfileByUsername(supabase, username).catch(() => null);
@@ -22,27 +28,24 @@ export default function PerfilPublico() {
     load();
   }, [load]);
 
-  if (data === undefined) return <Txt muted style={{ padding: 24 }}>Carregando…</Txt>;
-  if (data === null)
+  if (!data)
     return (
-      <View style={{ padding: 24 }}>
-        <H>Perfil não encontrado</H>
+      <View style={{ paddingTop: insets.top }}>
+        {data === undefined ? (
+          <Carregando />
+        ) : (
+          <View style={{ padding: GUTTER }}>
+            <Vazio title="Perfil não encontrado">
+              <Button label="Voltar ao início" onPress={() => router.replace('/')} />
+            </Vazio>
+          </View>
+        )}
       </View>
     );
 
-  const restricted = data.profile.visibility === 'groups' && data.profile.id !== user?.id && data.stats === null;
-
   return (
-    <>
-      <Stack.Screen options={{ title: `@${data.profile.username}` }} />
-      <ScrollView>
-        <AthleteProfileView data={data} isMe={data.profile.id === user?.id} onChanged={load} />
-        {restricted && (
-          <Txt muted style={{ padding: 16 }}>
-            Este atleta mostra recordes, fotos e estatísticas só para quem treina nos mesmos grupos.
-          </Txt>
-        )}
-      </ScrollView>
-    </>
+    <ScrollView style={{ flex: 1, backgroundColor: colors.fundo }}>
+      <AthleteProfileView data={data} isMe={data.profile.id === user?.id} onChanged={load} voltar />
+    </ScrollView>
   );
 }

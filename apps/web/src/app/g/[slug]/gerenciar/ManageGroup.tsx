@@ -97,7 +97,7 @@ export function ManageGroup({
             role="tab"
             aria-selected={tab === k}
             onClick={() => setTab(k)}
-            className={`-mb-px border-b-[3px] px-3 py-2 font-semibold ${tab === k ? 'border-faixa' : 'border-transparent text-meio-fio'}`}
+            className={`-mb-px border-b-[3px] px-3 py-2 font-semibold ${tab === k ? 'border-texto' : 'border-transparent text-apoio'}`}
           >
             {label}
           </button>
@@ -105,13 +105,13 @@ export function ManageGroup({
       </div>
 
       <ErrorText>{error}</ErrorText>
-      {saved && <p className="mb-4 rounded-lg bg-quadra-claro px-3 py-2 font-medium text-quadra">{saved}</p>}
+      {saved && <p className="mb-4 rounded-lg bg-superficie px-3 py-2 font-semibold">{saved}</p>}
 
       {tab === 'agenda' && (
         <div className="flex flex-col gap-8">
           <section className="panel p-6">
             <h2 className="text-3xl">Agenda fixa</h2>
-            <p className="text-meio-fio">Cada horário gera os encontros das próximas 4 semanas automaticamente.</p>
+            <p className="text-apoio">Cada horário gera os encontros das próximas 4 semanas automaticamente.</p>
             <ul className="mt-4 divide-y divide-linha">
               {schedules.map((s) => (
                 <li key={s.id} className="flex items-center justify-between gap-3 py-2">
@@ -119,7 +119,7 @@ export function ManageGroup({
                     <strong>
                       {WEEKDAYS[s.weekday]}, {formatTime(s.start_time)}
                     </strong>{' '}
-                    <span className="text-meio-fio">
+                    <span className="text-apoio">
                       {s.title}, {s.duration_min} min
                     </span>
                   </span>
@@ -131,7 +131,7 @@ export function ManageGroup({
                   </button>
                 </li>
               ))}
-              {schedules.length === 0 && <li className="py-2 text-meio-fio">Nenhum horário fixo.</li>}
+              {schedules.length === 0 && <li className="py-2 text-apoio">Nenhum horário fixo.</li>}
             </ul>
             <form
               className="mt-4 grid grid-cols-2 items-end gap-3 sm:grid-cols-[1fr_1fr_6rem_1.4fr_auto]"
@@ -168,7 +168,7 @@ export function ManageGroup({
 
           <section className="panel p-6">
             <h2 className="text-3xl">Marcar um encontro avulso</h2>
-            <p className="text-meio-fio">Para provas, treinos especiais ou viagens. Defina vagas se houver limite.</p>
+            <p className="text-apoio">Para provas, treinos especiais ou viagens. Defina vagas se houver limite.</p>
             <form
               className="mt-4 grid gap-3 sm:grid-cols-2"
               onSubmit={(e) => {
@@ -220,10 +220,10 @@ export function ManageGroup({
               {events.map((e) => (
                 <li key={e.id} className="panel flex items-center justify-between gap-3 p-4">
                   <span>
-                    <a href={`/e/${e.id}`} className="font-semibold hover:text-quadra">
+                    <a href={`/e/${e.id}`} className="font-semibold hover:underline">
                       {formatRelativeDay(e.starts_at)}: {e.title}
                     </a>
-                    <span className="block text-sm text-meio-fio">
+                    <span className="block text-sm text-apoio">
                       {e.cancelled ? 'Cancelado' : `${e.going_count} confirmado${e.going_count === 1 ? '' : 's'}`}
                     </span>
                   </span>
@@ -232,7 +232,7 @@ export function ManageGroup({
                   </button>
                 </li>
               ))}
-              {events.length === 0 && <li className="text-meio-fio">Nenhum encontro marcado.</li>}
+              {events.length === 0 && <li className="text-apoio">Nenhum encontro marcado.</li>}
             </ul>
           </section>
         </div>
@@ -267,7 +267,7 @@ export function ManageGroup({
                   <Avatar name={m.profile?.full_name ?? '?'} url={m.profile?.avatar_url} />
                   <span className="flex-1">
                     <span className="block font-semibold">{m.profile?.full_name || 'Atleta'}</span>
-                    <span className="text-sm text-meio-fio">{ROLE_LABELS[m.role]}</span>
+                    <span className="text-sm text-apoio">{ROLE_LABELS[m.role]}</span>
                   </span>
                   {m.role !== 'owner' && m.user_id !== userId && (
                     <>
@@ -309,11 +309,11 @@ export function ManageGroup({
             }}
           />
           {isOwner && (
-            <section className="rounded-2xl border-2 border-alerta/40 p-6">
-              <h2 className="text-2xl text-alerta">Excluir grupo</h2>
-              <p className="text-meio-fio">Apaga o grupo, a agenda, os encontros e a conversa. Não dá para desfazer.</p>
+            <section className="rounded-2xl border border-erro p-6">
+              <h2 className="text-2xl text-erro">Excluir grupo</h2>
+              <p className="text-apoio">Apaga o grupo, a agenda, os encontros e a conversa. Não dá para desfazer.</p>
               <button
-                className="btn mt-3 bg-alerta text-white"
+                className="btn mt-3 border border-erro text-erro"
                 onClick={async () => {
                   if (prompt(`Digite o nome do grupo para confirmar: ${group.name}`) !== group.name) return;
                   await run(() => deleteGroup(sb, group.id));

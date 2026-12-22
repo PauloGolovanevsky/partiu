@@ -8,7 +8,9 @@ import {
   ROLE_LABELS,
   claimGroup,
   formatMembers,
-  formatRelativeDay,
+  formatClock,
+  formatDayPart,
+  luzDe,
   getGroupWhatsapp,
   getMembers,
   getMembership,
@@ -23,7 +25,7 @@ import {
 } from '@partiu/shared';
 import { supabaseBrowser } from '@/lib/supabase';
 import { useAuth } from '@/lib/useAuth';
-import { Avatar, ErrorText } from '@/components/ui';
+import { Avatar, ErrorText, MarcaLuz } from '@/components/ui';
 import { GroupChat } from './GroupChat';
 
 type GroupLite = {
@@ -134,17 +136,17 @@ export function GroupInteractive({ group, events }: { group: GroupLite; events: 
   return (
     <>
       {isNew && (
-        <p className="rounded-xl bg-quadra-claro px-4 py-3 font-medium text-quadra">
+        <p className="rounded-xl bg-superficie px-4 py-3 font-semibold">
           Grupo publicado. Compartilhe o link desta página com a sua turma.
         </p>
       )}
 
       <section className="panel flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="font-display text-2xl font-bold">
+          <p className="font-titulo text-2xl font-bold">
             {group.is_claimed ? formatMembers(members.filter((m) => m.status === 'active').length || group.member_count) : 'Perfil ainda sem organizador'}
           </p>
-          <p className="text-sm text-meio-fio">
+          <p className="text-sm text-apoio">
             {!group.is_claimed
               ? 'Este grupo foi cadastrado pela curadoria do Partiu.'
               : isActive
@@ -173,7 +175,7 @@ export function GroupInteractive({ group, events }: { group: GroupLite; events: 
             </button>
           )}
           {whatsapp && (
-            <a href={whatsapp} target="_blank" rel="noreferrer" className="btn btn-faixa">
+            <a href={whatsapp} target="_blank" rel="noreferrer" className="btn btn-primary">
               Grupo no WhatsApp
             </a>
           )}
@@ -184,10 +186,10 @@ export function GroupInteractive({ group, events }: { group: GroupLite; events: 
       {!group.is_claimed && <ClaimBox groupId={group.id} />}
 
       <div>
-        <div role="tablist" aria-label="Seções do grupo" className="mb-4 flex gap-1 border-b border-linha">
+        <div role="tablist" aria-label="Seções do grupo" className="mb-7 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-linha">
           {(
             [
-              ['encontros', 'Próximos encontros'],
+              ['encontros', 'Próximos treinos'],
               ['membros', 'Membros'],
               ['conversa', 'Conversa'],
             ] as const
@@ -197,34 +199,39 @@ export function GroupInteractive({ group, events }: { group: GroupLite; events: 
               role="tab"
               aria-selected={tab === key}
               onClick={() => setTab(key)}
-              className={`-mb-px border-b-[3px] px-3 py-2 font-semibold ${tab === key ? 'border-faixa text-asfalto' : 'border-transparent text-meio-fio'}`}
+              className={`-mb-px border-b-2 whitespace-nowrap px-3 py-3 font-semibold ${tab === key ? 'border-texto text-texto' : 'border-transparent text-apoio'}`}
             >
               {label}
               {key === 'membros' && isAdmin && pending.length > 0 && (
-                <span className="ml-1.5 rounded-full bg-faixa px-1.5 text-xs">{pending.length}</span>
+                <span className="ml-1.5 rounded-full bg-acao px-1.5 text-sobre-acao text-xs">{pending.length}</span>
               )}
             </button>
           ))}
         </div>
 
         {tab === 'encontros' && (
-          <ul className="flex flex-col gap-3">
-            {events.length === 0 && <li className="text-meio-fio">Nenhum encontro marcado ainda.</li>}
+          <ul className="flex flex-col gap-7">
+            {events.length === 0 && <li className="text-apoio">Nenhum encontro marcado ainda.</li>}
             {events.map((e) => {
               const mine = rsvps[e.id];
               const full = e.capacity != null && (counts[e.id] ?? 0) >= e.capacity && mine !== 'going';
               return (
-                <li key={e.id} className={`panel flex flex-col gap-3 p-4 sm:flex-row sm:items-center ${e.cancelled ? 'opacity-60' : ''}`}>
+                <li key={e.id} className={`flex flex-col gap-3 sm:flex-row sm:items-center ${e.cancelled ? 'opacity-60' : ''}`}>
                   <div className="min-w-0 flex-1">
-                    <p className="font-display text-2xl font-bold">{formatRelativeDay(e.starts_at)}</p>
-                    <Link href={`/e/${e.id}`} className="font-semibold hover:text-quadra">
+                    <p className="flex items-baseline gap-3">
+                      <span className="numero text-4xl">{formatClock(e.starts_at)}</span>
+                      <span className="flex items-center gap-2 text-apoio">
+                        <MarcaLuz luz={luzDe(e.starts_at)} /> {formatDayPart(e.starts_at)}
+                      </span>
+                    </p>
+                    <Link href={`/e/${e.id}`} className="font-semibold hover:underline">
                       {e.title}
                     </Link>
-                    <p className="text-sm text-meio-fio">
+                    <p className="text-sm text-apoio">
                       {e.cancelled
                         ? 'Cancelado'
                         : `${counts[e.id] ?? 0} confirmado${(counts[e.id] ?? 0) === 1 ? '' : 's'}${e.capacity ? ` de ${e.capacity} vagas` : ''}`}
-                      {e.meeting_point ? ` · ${e.meeting_point}` : ''}
+                      {e.meeting_point ? `, ${e.meeting_point}` : ''}
                     </p>
                   </div>
                   {!e.cancelled && isActive && (
@@ -233,6 +240,7 @@ export function GroupInteractive({ group, events }: { group: GroupLite; events: 
                         <button
                           key={s}
                           className="chip"
+                          data-luz={s === 'going' ? luzDe(e.starts_at) : undefined}
                           aria-pressed={mine === s}
                           disabled={s === 'going' && full}
                           onClick={() => onRsvp(e.id, s)}
@@ -246,7 +254,7 @@ export function GroupInteractive({ group, events }: { group: GroupLite; events: 
               );
             })}
             {!isActive && events.length > 0 && group.is_claimed && (
-              <li className="text-sm text-meio-fio">Entre no grupo para confirmar presença.</li>
+              <li className="text-sm text-apoio">Entre no grupo para confirmar presença.</li>
             )}
           </ul>
         )}
@@ -257,19 +265,19 @@ export function GroupInteractive({ group, events }: { group: GroupLite; events: 
               .filter((m) => m.status === 'active')
               .map((m) => (
                 <li key={m.user_id}>
-                  <Link href={m.profile?.username ? `/u/${m.profile.username}` : '#'} className="flex items-center gap-3 rounded-xl bg-papel p-3 hover:ring-1 hover:ring-asfalto">
+                  <Link href={m.profile?.username ? `/u/${m.profile.username}` : '#'} className="flex items-center gap-3 min-h-14 hover:underline">
                   <Avatar name={m.profile?.full_name ?? '?'} url={m.profile?.avatar_url} />
                   <span className="min-w-0">
                     <span className="block truncate font-semibold">{m.profile?.full_name || 'Atleta'}</span>
-                    <span className="text-sm text-meio-fio">{ROLE_LABELS[m.role]}</span>
+                    <span className="text-sm text-apoio">{ROLE_LABELS[m.role]}</span>
                   </span>
                   </Link>
                 </li>
               ))}
-            {members.length === 0 && <li className="text-meio-fio">Ninguém por aqui ainda. Seja a primeira pessoa.</li>}
+            {members.length === 0 && <li className="text-apoio">Ninguém por aqui ainda. Seja a primeira pessoa.</li>}
             {isAdmin && pending.length > 0 && (
               <li className="sm:col-span-2">
-                <Link href={`/g/${group.slug}/gerenciar#membros`} className="font-semibold text-quadra">
+                <Link href={`/g/${group.slug}/gerenciar#membros`} className="link">
                   {pending.length} pedido{pending.length > 1 ? 's' : ''} aguardando aprovação
                 </Link>
               </li>
@@ -281,7 +289,7 @@ export function GroupInteractive({ group, events }: { group: GroupLite; events: 
           (isActive && user ? (
             <GroupChat groupId={group.id} userId={user.id} />
           ) : (
-            <p className="text-meio-fio">A conversa é só para membros do grupo.</p>
+            <p className="text-apoio">A conversa é só para membros do grupo.</p>
           ))}
       </div>
 
@@ -308,20 +316,20 @@ function ClaimBox({ groupId }: { groupId: string }) {
   }
 
   return (
-    <section className="rounded-2xl border-2 border-dashed border-linha p-5">
+    <section className="panel p-5">
       <h2 className="text-2xl">Você organiza este grupo?</h2>
       {sent ? (
         <p className="mt-1">Recebemos seu pedido. Vamos confirmar com você e liberar o painel do organizador.</p>
       ) : !open ? (
         <>
-          <p className="mt-1 text-meio-fio">Reivindique o perfil para publicar a agenda, receber membros e conversar com a turma.</p>
+          <p className="mt-1 text-apoio">Assuma o perfil para publicar a agenda, receber membros e conversar com a turma.</p>
           {user ? (
             <button className="btn btn-ghost btn-sm mt-3" onClick={() => setOpen(true)}>
-              Reivindicar grupo
+              Assumir este grupo
             </button>
           ) : (
             <Link href="/entrar" className="btn btn-ghost btn-sm mt-3">
-              Entrar para reivindicar
+              Entrar para assumir
             </Link>
           )}
         </>
@@ -350,7 +358,7 @@ function ReportLink({ groupId, userId }: { groupId: string; userId: string }) {
     setDone(true);
   }
   return (
-    <p className="text-sm text-meio-fio">
+    <p className="text-sm text-apoio">
       {done ? 'Denúncia enviada. Obrigado.' : (
         <button onClick={report} className="underline">
           Denunciar este grupo

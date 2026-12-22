@@ -19,11 +19,11 @@ export function HomeSearch({ sports }: { sports: Sport[] }) {
   }
 
   return (
-    <form onSubmit={submit} className="mt-8 flex flex-col gap-2 rounded-2xl border border-linha bg-papel p-2 sm:flex-row">
+    <form onSubmit={submit} className="mt-8 flex flex-col gap-2 max-w-3xl sm:flex-row">
       <label className="sr-only" htmlFor="home-sport">
         Modalidade
       </label>
-      <select id="home-sport" value={sport} onChange={(e) => setSport(e.target.value)} className="input border-0 sm:w-52">
+      <select id="home-sport" value={sport} onChange={(e) => setSport(e.target.value)} className="input sm:w-64">
         <option value="">Qualquer modalidade</option>
         {sports.map((s) => (
           <option key={s.id} value={s.slug}>
@@ -39,7 +39,7 @@ export function HomeSearch({ sports }: { sports: Sport[] }) {
         value={q}
         onChange={(e) => setQ(e.target.value)}
         placeholder="Bairro, cidade ou nome do grupo"
-        className="input flex-1 border-0"
+        className="input flex-1"
       />
       <button className="btn btn-primary">Buscar grupos</button>
     </form>
