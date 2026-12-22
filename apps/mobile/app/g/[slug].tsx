@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Image, Linking, Platform, Pressable, RefreshControl, ScrollView, Share, Text, View } from 'react-native';
+import { Image, Linking, Platform, Pressable, RefreshControl, ScrollView, Share, Text, View } from 'react-native';
 import { Link, Stack, router, useLocalSearchParams } from 'expo-router';
 import {
   LEVEL_LABELS,
@@ -30,6 +30,7 @@ import {
   type Schedule,
 } from '@partiu/shared';
 import { supabase } from '../../src/lib/supabase';
+import { Alert } from '../../src/lib/alert';
 import { useAuth } from '../../src/lib/auth';
 import { Avatar, Button, Card, Chip, ErrorText, H, Tag, Txt } from '../../src/components/ui';
 import { colors } from '../../src/theme';

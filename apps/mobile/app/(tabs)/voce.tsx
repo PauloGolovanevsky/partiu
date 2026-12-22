@@ -1,9 +1,10 @@
 import { useCallback, useState } from 'react';
-import { Alert, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getAthleteProfile, type AthleteProfile } from '@partiu/shared';
 import { supabase } from '../../src/lib/supabase';
+import { Alert } from '../../src/lib/alert';
 import { useAuth } from '../../src/lib/auth';
 import { AthleteProfileView } from '../../src/components/AthleteProfileView';
 import { Button, H, Section, Txt } from '../../src/components/ui';

@@ -66,7 +66,7 @@ export async function appleAvailable(): Promise<boolean> {
 
 /** Código de 6 dígitos por e-mail (login sem senha). */
 export async function sendEmailCode(email: string) {
-  const { error } = await supabase.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { shouldCreateUser: true } });
+  const { error } = await supabase.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { shouldCreateUser: true, emailRedirectTo: authRedirect } });
   if (error) throw new Error(friendlyAuthError(error.message));
 }
 

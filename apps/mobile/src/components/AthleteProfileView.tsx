@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Image, Linking, Modal, Pressable, Share, Text, useWindowDimensions, View } from 'react-native';
+import { Image, Linking, Modal, Pressable, Share, Text, useWindowDimensions, View } from 'react-native';
 import { Link, router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
@@ -18,6 +18,7 @@ import {
   type AthleteProfile,
 } from '@partiu/shared';
 import { supabase } from '../lib/supabase';
+import { Alert } from '../lib/alert';
 import { pickAndUpload } from '../lib/media';
 import { Avatar, Button, Chip, Divider, H, ProgressBar, Section, Stat, Tag, Txt } from './ui';
 import { colors, fonts, radius } from '../theme';

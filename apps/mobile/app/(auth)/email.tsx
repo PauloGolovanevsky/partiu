@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { supabase } from '../../src/lib/supabase';
-import { friendlyAuthError, sendEmailCode, verifyEmailCode } from '../../src/lib/socialAuth';
+import { authRedirect, friendlyAuthError, sendEmailCode, verifyEmailCode } from '../../src/lib/socialAuth';
 import { Button, ErrorText, Field, H, Notice, Txt, s } from '../../src/components/ui';
 import { colors, fonts } from '../../src/theme';
 
@@ -52,12 +52,12 @@ export default function EmailAuth() {
       if (isSignup) {
         if (name.trim().length < 2) throw new Error('Informe seu nome.');
         if (password.length < 8) throw new Error('Use uma senha com pelo menos 8 caracteres.');
-        const { data, error } = await supabase.auth.signUp({ email: email.trim().toLowerCase(), password, options: { data: { full_name: name.trim() } } });
+        const { data, error } = await supabase.auth.signUp({ email: email.trim().toLowerCase(), password, options: { data: { full_name: name.trim() }, emailRedirectTo: authRedirect } });
         if (error) throw error;
         if (data.session) router.replace('/');
         else {
           setStep('code');
-          setNotice(`Enviamos um código de confirmação para ${email}.`);
+          setNotice(`Enviamos um e-mail de confirmação para ${email}. Toque no link do e-mail ou digite aqui o código, se ele vier.`);
           setCooldown(60);
         }
       } else {
@@ -71,13 +71,20 @@ export default function EmailAuth() {
     wrap(async () => {
       await sendEmailCode(email);
       setStep('code');
-      setNotice(`Enviamos um código de 6 dígitos para ${email}.`);
+      setNotice(`Enviamos um e-mail para ${email}. Toque no link ou digite aqui o código de 6 dígitos, se ele vier.`);
       setCooldown(60);
     });
 
   const doVerify = () =>
     wrap(async () => {
       await verifyEmailCode(email, code);
+      router.replace('/');
+    });
+
+  const doEnter = () =>
+    wrap(async () => {
+      const { error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
+      if (error) throw error;
       router.replace('/');
     });
 
@@ -139,7 +146,7 @@ export default function EmailAuth() {
 
         {step === 'code' && (
           <>
-            <H size={34}>Digite o código</H>
+            <H size={34}>Confira seu e-mail</H>
             <Notice>{notice}</Notice>
             <TextInput
               accessibilityLabel="Código de 6 dígitos"
@@ -154,6 +161,7 @@ export default function EmailAuth() {
             />
             <ErrorText>{error}</ErrorText>
             <Button label="Confirmar" loading={busy} disabled={code.length < 6} onPress={doVerify} />
+            {password ? <Button label="Já toquei no link, entrar" variant="outline" loading={busy} onPress={doEnter} /> : null}
             <Pressable disabled={cooldown > 0} onPress={doSendCode} style={{ paddingVertical: 6 }}>
               <Txt muted>{cooldown > 0 ? `Reenviar código em ${cooldown}s` : 'Reenviar código'}</Txt>
             </Pressable>
