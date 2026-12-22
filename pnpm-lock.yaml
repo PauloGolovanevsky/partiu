@@ -107,10 +107,7 @@ importers:
 
   apps/web:
     dependencies:
-      '@fontsource/barlow':
-        specifier: ^5.3.1
-        version: 5.3.1
-      '@fontsource/barlow-condensed':
+      '@fontsource-variable/mona-sans':
         specifier: ^5.3.1
         version: 5.3.1
       '@partiu/shared':
@@ -783,11 +780,8 @@ packages:
     resolution: {integrity: sha512-EbxYllZ7/ozONVZd425cm4XnolfW+AmSFT5aP7Jdno6oc3WrYQcHz2CO20z/2rwWwYgztmV2PXvYH+BQ8YFjqg==}
     hasBin: true
 
-  '@fontsource/barlow-condensed@5.3.1':
-    resolution: {integrity: sha512-SEowCWoitdlMlYn4zSME7DcmpLwU5KFOnoyetqwJ7FowreqvUlBVIF1vD4csKU8zEcRMOlcE8yBmf0nuJKXBrg==}
-
-  '@fontsource/barlow@5.3.1':
-    resolution: {integrity: sha512-DCT5hgbBgsoRyDKOyUfEppybRNfS8VNpyUSt6VhHmkqR1ZcFu4Iq+XJmXY+tnBnnRSDuACs0makE/TT04WMoaA==}
+  '@fontsource-variable/mona-sans@5.3.1':
+    resolution: {integrity: sha512-pPgji4uOmY32JI9zfn8C0mo/l6M0BohPoUkBzE7ZjrkEogAOYzNEBTCBNOnz7Jk2I+qtypDtuYIID+AQ34H87Q==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -4199,9 +4193,7 @@ snapshots:
       chalk: 4.1.2
       js-yaml: 4.3.3
 
-  '@fontsource/barlow-condensed@5.3.1': {}
-
-  '@fontsource/barlow@5.3.1': {}
+  '@fontsource-variable/mona-sans@5.3.1': {}
 
   '@img/colour@1.1.0':
     optional: true

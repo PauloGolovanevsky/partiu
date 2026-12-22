@@ -9,14 +9,15 @@
 - [ ] Chave do Google Maps para o Android
 - [ ] Apagar os grupos de demonstração
 - [ ] Revisar termos e privacidade com um advogado (LGPD)
+- [ ] Trocar as fotos provisórias por turmas brasileiras, com autorização de imagem
 - [ ] Exclusão de conta dentro do app (exigida pela App Store)
 
 ## Qualidade
 - [ ] Testes automatizados de `packages/shared` e das políticas de RLS
 - [ ] ESLint e Prettier
-- [ ] Unificar o verde da web (`#0f5b45`) com o do app (`#0b8457`)
 
 ## Próximas funcionalidades
+- [ ] Validar com usuários se a cor pela hora do treino é entendida sem explicação
 - [ ] Notificações push: lembrete de treino e aprovação de entrada
 - [ ] Moderação de reivindicações e denúncias
 - [ ] Painel do organizador no app (hoje só na web)

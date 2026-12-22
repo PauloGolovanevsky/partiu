@@ -117,7 +117,7 @@ export function GroupForm({
           <select className="input" value={f.sport_id} onChange={(e) => set('sport_id', Number(e.target.value))}>
             {sports.map((s) => (
               <option key={s.id} value={s.id}>
-                {s.emoji} {s.name}
+                {s.name}
               </option>
             ))}
           </select>
@@ -219,7 +219,7 @@ export function GroupForm({
         <fieldset className="panel flex flex-col gap-4 p-6">
           <legend className="sr-only">Agenda fixa</legend>
           <h2 className="text-3xl">Agenda fixa</h2>
-          <p className="-mt-2 text-meio-fio">Os encontros das próximas 4 semanas são criados automaticamente a partir daqui.</p>
+          <p className="-mt-2 text-apoio">Os encontros das próximas 4 semanas são criados automaticamente a partir daqui.</p>
           {schedules.map((s, i) => (
             <div key={i} className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[1fr_1fr_7rem_1.4fr_auto]">
               <label className="field">
@@ -317,7 +317,7 @@ export function GroupForm({
 function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <label className="inline-flex items-center gap-2 font-medium">
-      <input type="checkbox" className="h-5 w-5 accent-[#0f5b45]" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <input type="checkbox" className="h-5 w-5 accent-acao" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       {label}
     </label>
   );

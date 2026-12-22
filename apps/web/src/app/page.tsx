@@ -3,6 +3,7 @@ import { listSports } from '@partiu/shared';
 import { supabaseServer } from '@/lib/supabase-server';
 import { DeparturesBoard, type Departure } from '@/components/DeparturesBoard';
 import { HomeSearch } from '@/components/HomeSearch';
+import { SportIcon } from '@/components/Icon';
 
 export const revalidate = 60;
 
@@ -12,12 +13,12 @@ export default async function Home() {
     listSports(sb).catch(() => []),
     sb
       .from('events')
-      .select('id, starts_at, title, meeting_point, going_count, group:groups!inner(name, slug, neighborhood, city, is_public, sport:sports(emoji))')
+      .select('id, starts_at, title, meeting_point, going_count, group:groups!inner(name, slug, neighborhood, city, is_public, sport:sports(slug))')
       .eq('cancelled', false)
       .eq('group.is_public', true)
       .gte('starts_at', new Date().toISOString())
       .order('starts_at')
-      .limit(7),
+      .limit(8),
   ]);
   const departures = (departuresRes.data ?? []) as unknown as Departure[];
   const featured = sports.filter((s) => s.featured);
@@ -25,52 +26,28 @@ export default async function Home() {
 
   return (
     <>
-      <section className="mx-auto grid max-w-6xl items-start gap-10 px-4 pb-16 pt-10 md:grid-cols-[1.1fr_1fr] md:pt-16">
-        <div className="max-w-xl">
-          <h1 className="text-[clamp(2.8rem,7vw,5rem)] font-extrabold">Tem gente treinando perto de você. Partiu junto?</h1>
-          <p className="mt-5 max-w-lg text-lg text-meio-fio">
-            Grupos de corrida, pedal, trilha, beach tennis e mais. Veja dia, horário e ritmo de cada turma, confirme presença e apareça no próximo treino.
-          </p>
+      <section className="hero sobre-foto min-h-[680px] pt-24 md:min-h-[760px]">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/fotos/entrada.jpg" alt="Corredores esperando o sinal abrir numa esquina, à noite" className="object-[50%_62%]" />
+        <div className="mx-auto w-full max-w-6xl px-5 pb-10">
+          <h1 className="max-w-[12ch] text-[clamp(2.9rem,7.5vw,5.6rem)]">Tem turma saindo perto de você</h1>
+          <p className="mt-5 max-w-xl text-xl">Grupos de corrida, pedal, trilha e mais de 25 esportes, com dia, hora e lugar marcados.</p>
           <HomeSearch sports={sports} />
-          <ul className="mt-6 flex flex-wrap gap-2" aria-label="Modalidades em destaque">
-            {featured.map((s) => (
-              <li key={s.id}>
-                <Link href={`/explorar?modalidade=${s.slug}`} className="chip hover:border-asfalto">
-                  <span aria-hidden>{s.emoji}</span> {s.name}
-                </Link>
-              </li>
-            ))}
-          </ul>
         </div>
+      </section>
+
+      <section className="mx-auto max-w-6xl px-5 pt-16">
+        <h2 className="text-4xl">Próximas saídas</h2>
         <DeparturesBoard items={departures} />
       </section>
 
-      <section className="border-y border-linha bg-papel">
-        <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 md:grid-cols-3">
-          <div>
-            <h2 className="text-3xl">Ache pela sua rotina</h2>
-            <p className="mt-2 text-meio-fio">Filtre por modalidade, distância, dia da semana e nível. Tem grupo que aceita iniciante, grupo só de mulheres e grupo gratuito.</p>
-          </div>
-          <div>
-            <h2 className="text-3xl">Chegue sabendo o combinado</h2>
-            <p className="mt-2 text-meio-fio">Ponto de encontro no mapa, pace ou ritmo do grupo e quem mais confirmou. Nada de entrar num grupo de WhatsApp às cegas.</p>
-          </div>
-          <div>
-            <h2 className="text-3xl">Volte na semana seguinte</h2>
-            <p className="mt-2 text-meio-fio">A agenda recorrente do grupo aparece na sua agenda. Confirme com um toque e converse com a turma pelo app.</p>
-          </div>
-        </div>
-      </section>
-
-      <section className="mx-auto max-w-6xl px-4 py-16">
-        <h2 className="text-4xl">Todas as modalidades</h2>
-        <ul className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+      <section className="mx-auto max-w-6xl px-5 pt-24">
+        <h2 className="text-4xl">Escolha seu esporte</h2>
+        <ul className="mt-8 grid grid-cols-1 gap-x-8 sm:grid-cols-2 lg:grid-cols-4">
           {[...featured, ...others].map((s) => (
             <li key={s.id}>
-              <Link href={`/explorar?modalidade=${s.slug}`} className="flex items-center gap-3 rounded-xl px-3 py-2.5 font-medium hover:bg-papel">
-                <span className="text-xl" aria-hidden>
-                  {s.emoji}
-                </span>
+              <Link href={`/explorar?modalidade=${s.slug}`} className="flex min-h-14 items-center gap-4 text-lg font-semibold hover:underline">
+                <SportIcon slug={s.slug} size={28} />
                 {s.name}
               </Link>
             </li>
@@ -78,19 +55,23 @@ export default async function Home() {
         </ul>
       </section>
 
-      <section className="mx-auto max-w-6xl px-4">
-        <div className="grid items-center gap-8 rounded-3xl bg-quadra p-8 text-white md:grid-cols-[1.4fr_1fr] md:p-12">
-          <div>
-            <h2 className="text-4xl md:text-5xl">Organiza um grupo? Traga a turma.</h2>
-            <p className="mt-3 max-w-xl text-white/80">
-              Cadastre seu grupo de graça. Publique a agenda fixa uma vez, acompanhe quem confirmou em cada treino e receba gente nova sem perder o controle do seu grupo de WhatsApp.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-3 md:justify-end">
-            <Link href="/criar" className="btn btn-faixa">
-              Cadastrar meu grupo
-            </Link>
-          </div>
+      <section className="mx-auto grid max-w-6xl gap-10 px-5 pt-24 md:grid-cols-[1fr_1.4fr] md:gap-20">
+        <h2 className="text-4xl">Você chega sabendo o combinado</h2>
+        <div className="flex flex-col gap-5 text-xl leading-relaxed text-apoio">
+          <p>Cada grupo mostra o ponto de encontro no mapa, o ritmo e quem mais confirmou. Dá para filtrar por dia, distância e nível, ou ver só grupos que aceitam iniciantes, só de mulheres ou gratuitos.</p>
+          <p>Confirme com um toque. O treino entra na sua agenda e volta na semana seguinte.</p>
+        </div>
+      </section>
+
+      <section className="hero sobre-foto mt-24 min-h-[520px]">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/fotos/entardecer.jpg" alt="" />
+        <div className="mx-auto flex w-full max-w-6xl flex-col items-start gap-5 px-5 py-14">
+          <h2 className="max-w-[14ch] text-[clamp(2.4rem,5vw,4rem)]">Organiza um grupo? Traga a turma</h2>
+          <p className="max-w-xl text-lg">Cadastre de graça, publique a agenda uma vez e veja quem confirmou em cada treino. O grupo de WhatsApp continua seu.</p>
+          <Link href="/criar" className="btn btn-primary">
+            Cadastrar meu grupo
+          </Link>
         </div>
       </section>
     </>

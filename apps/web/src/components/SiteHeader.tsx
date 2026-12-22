@@ -26,8 +26,8 @@ export function SiteHeader() {
   }
 
   return (
-    <header className="sticky top-0 z-[1000] border-b border-linha bg-concreto/95 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4">
+    <header className="sticky top-0 z-[1000] bg-fundo">
+      <div className="mx-auto flex h-16 max-w-6xl items-center gap-8 px-5">
         <Link href="/" aria-label="Partiu, página inicial">
           <Logo />
         </Link>
@@ -36,7 +36,7 @@ export function SiteHeader() {
             <Link
               key={n.href}
               href={n.href}
-              className={`font-medium hover:text-quadra ${pathname.startsWith(n.href) ? 'text-quadra' : ''}`}
+              className={`font-semibold hover:text-texto ${pathname.startsWith(n.href) ? 'text-texto' : 'text-apoio'}`}
             >
               {n.label}
             </Link>
@@ -51,7 +51,7 @@ export function SiteHeader() {
               <Link href="/perfil" className="btn btn-primary btn-sm">
                 Meu perfil
               </Link>
-              <button onClick={signOut} className="text-sm font-medium text-meio-fio hover:text-asfalto">
+              <button onClick={signOut} className="text-sm font-medium text-apoio hover:text-texto">
                 Sair
               </button>
             </>
@@ -62,7 +62,7 @@ export function SiteHeader() {
           )}
         </div>
         <button
-          className="ml-auto rounded-lg p-2 md:hidden"
+          className="ml-auto flex h-11 w-11 items-center justify-center md:hidden"
           aria-expanded={open}
           aria-controls="menu-mobile"
           onClick={() => setOpen((v) => !v)}
@@ -74,12 +74,12 @@ export function SiteHeader() {
         </button>
       </div>
       {open && (
-        <nav id="menu-mobile" className="border-t border-linha bg-papel px-4 py-3 md:hidden" aria-label="Menu">
+        <nav id="menu-mobile" className="border-t border-linha bg-fundo px-4 py-3 md:hidden" aria-label="Menu">
           <ul className="flex flex-col gap-1">
             {[...NAV, { href: '/criar', label: 'Criar grupo' }, user ? { href: '/perfil', label: 'Meu perfil' } : { href: '/entrar', label: 'Entrar' }].map(
               (n) => (
                 <li key={n.href}>
-                  <Link href={n.href} onClick={() => setOpen(false)} className="block rounded-lg px-2 py-2 font-medium">
+                  <Link href={n.href} onClick={() => setOpen(false)} className="block rounded-lg px-2 py-3 font-medium">
                     {n.label}
                   </Link>
                 </li>
@@ -87,7 +87,7 @@ export function SiteHeader() {
             )}
             {user && (
               <li>
-                <button onClick={signOut} className="w-full rounded-lg px-2 py-2 text-left text-meio-fio">
+                <button onClick={signOut} className="w-full rounded-lg px-2 py-3 text-left text-apoio">
                   Sair
                 </button>
               </li>

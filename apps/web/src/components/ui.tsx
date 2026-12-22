@@ -1,13 +1,15 @@
 import Link from 'next/link';
 import {
-  LEVEL_LABELS,
   formatDistance,
   formatMembers,
   formatRelativeDay,
   formatWeekdays,
   initials,
+  luzDe,
   type GroupSearchResult,
+  type Luz,
 } from '@partiu/shared';
+import { SportIcon } from './Icon';
 
 export function Avatar({ name, url, size = 36 }: { name: string; url?: string | null; size?: number }) {
   if (url) {
@@ -17,55 +19,47 @@ export function Avatar({ name, url, size = 36 }: { name: string; url?: string | 
   return (
     <span
       aria-hidden
-      className="inline-flex shrink-0 items-center justify-center rounded-full bg-quadra-claro font-semibold text-quadra"
-      style={{ width: size, height: size, fontSize: size * 0.38 }}
+      className="inline-flex shrink-0 items-center justify-center rounded-full bg-apoio font-bold text-fundo"
+      style={{ width: size, height: size, fontSize: size * 0.36 }}
     >
       {initials(name)}
     </span>
   );
 }
 
+export const MarcaLuz = ({ luz }: { luz: Luz }) => <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ background: `var(--luz-${luz})` }} />;
+
+/** Capa do grupo ou, na falta dela, a foto da luz em que ele treina. */
+export const fotoDe = (url: string | null | undefined, luz: Luz) => url || `/fotos/${luz}.jpg`;
+
+/** Altura do assunto em cada foto padrão, para o recorte largo. */
+export const recorteDe = (url: string | null | undefined, luz: Luz) => ({ objectPosition: url ? '50% 40%' : luz === 'noite' ? '50% 26%' : '50% 45%' });
+
 export function GroupCard({ g }: { g: GroupSearchResult }) {
+  const luz = g.next_event_at ? luzDe(g.next_event_at) : 'dia';
   return (
-    <Link
-      href={`/g/${g.slug}`}
-      className="group panel flex w-full flex-col gap-3 p-5 transition-colors hover:border-asfalto"
-    >
-      <div className="flex items-start gap-3">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-concreto text-2xl" aria-hidden>
-          {g.sport_emoji}
+    <Link href={`/g/${g.slug}`} className="group flex w-full items-center gap-5">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={fotoDe(g.cover_url, luz)} alt="" width={112} height={112} loading="lazy" className="h-28 w-28 shrink-0 rounded-lg object-cover" />
+      <span className="flex min-w-0 flex-col gap-1">
+        <span className="text-xl leading-tight font-titulo group-hover:underline">{g.name}</span>
+        <span className="flex items-center gap-2">
+          {g.next_event_at && <MarcaLuz luz={luz} />}
+          {g.next_event_at ? formatRelativeDay(g.next_event_at) : g.weekdays?.length ? formatWeekdays(g.weekdays) : 'Sem horário fixo'}
         </span>
-        <div className="min-w-0">
-          <h3 className="text-2xl group-hover:text-quadra">{g.name}</h3>
-          <p className="text-[0.95rem] text-meio-fio">
-            {g.sport_name} em {g.neighborhood ? `${g.neighborhood}, ` : ''}
-            {g.city}
-            {g.distance_km != null && <> ({formatDistance(g.distance_km)})</>}
-          </p>
-        </div>
-      </div>
-      {g.description && <p className="line-clamp-2 text-[0.97rem]">{g.description}</p>}
-      <div className="flex flex-wrap gap-1.5">
-        <span className="tag">{LEVEL_LABELS[g.level]}</span>
-        {g.beginner_friendly && <span className="tag">Aceita iniciantes</span>}
-        {g.women_only && <span className="tag">Só mulheres</span>}
-        {!g.is_free && <span className="tag">Pago</span>}
-        {g.verified && <span className="tag bg-quadra-claro text-quadra">Verificado</span>}
-      </div>
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-linha pt-3 text-sm">
-        <span className="font-semibold">
-          {g.next_event_at ? <>Próximo: {formatRelativeDay(g.next_event_at)}</> : g.weekdays?.length ? formatWeekdays(g.weekdays) : 'Sem agenda fixa'}
+        <span className="flex items-start gap-1.5 text-[0.95rem] text-apoio">
+          <SportIcon slug={g.sport_slug} size={18} className="mt-0.5" />
+          {[g.neighborhood || g.city, formatDistance(g.distance_km), g.is_claimed && formatMembers(g.member_count)].filter(Boolean).join(', ')}
         </span>
-        <span className="text-meio-fio">{g.is_claimed ? formatMembers(g.member_count) : 'Perfil não reivindicado'}</span>
-      </div>
+      </span>
     </Link>
   );
 }
 
 export function EmptyState({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
-    <div className="panel flex flex-col items-start gap-3 p-8">
-      <h3 className="text-2xl">{title}</h3>
+    <div className="flex max-w-lg flex-col items-start gap-4 py-6">
+      <h3 className="text-3xl">{title}</h3>
       {children}
     </div>
   );
@@ -74,7 +68,7 @@ export function EmptyState({ title, children }: { title: string; children?: Reac
 export function ErrorText({ children }: { children: React.ReactNode }) {
   if (!children) return null;
   return (
-    <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-alerta">
+    <p role="alert" className="font-semibold text-erro">
       {children}
     </p>
   );

@@ -1,12 +1,7 @@
 import type { Metadata, Viewport } from 'next';
-import '@fontsource/barlow/400.css';
-import '@fontsource/barlow/500.css';
-import '@fontsource/barlow/600.css';
-import '@fontsource/barlow/700.css';
-import '@fontsource/barlow-condensed/600.css';
-import '@fontsource/barlow-condensed/700.css';
-import '@fontsource/barlow-condensed/800.css';
-import { APP_NAME } from '@partiu/shared';
+import '@fontsource-variable/mona-sans/wdth.css';
+import { APP_NAME, PALETTES } from '@partiu/shared';
+import { TEMA_CSS, TEMA_SCRIPT } from '@/lib/tema';
 import { AuthProvider } from '@/lib/useAuth';
 import { supabaseServer } from '@/lib/supabase-server';
 import { SiteHeader } from '@/components/SiteHeader';
@@ -22,7 +17,7 @@ export const metadata: Metadata = {
   openGraph: { siteName: APP_NAME, locale: 'pt_BR', type: 'website' },
 };
 
-export const viewport: Viewport = { themeColor: '#0f5b45' };
+export const viewport: Viewport = { themeColor: PALETTES.escuro.fundo };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const sb = await supabaseServer();
@@ -31,7 +26,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   } = await sb.auth.getUser();
 
   return (
-    <html lang="pt-BR">
+    <html lang="pt-BR" data-tema="escuro" suppressHydrationWarning>
+      <head>
+        <style dangerouslySetInnerHTML={{ __html: TEMA_CSS }} />
+        <script dangerouslySetInnerHTML={{ __html: TEMA_SCRIPT }} />
+      </head>
       <body className="min-h-dvh flex flex-col">
         <AuthProvider initialUser={user}>
           <SiteHeader />

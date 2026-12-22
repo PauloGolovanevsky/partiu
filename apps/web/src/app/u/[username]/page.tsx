@@ -5,17 +5,19 @@ import { cache } from 'react';
 import {
   LEVEL_LABELS,
   PERIODS,
-  WEEKDAYS_SHORT,
+  WEEKDAYS,
   computeBadges,
   formatRecordValue,
   getAthleteProfile,
   getProfileByUsername,
+  luzDaHora,
   normalizeInstagram,
   paceFor,
   promptLabel,
 } from '@partiu/shared';
 import { supabaseServer } from '@/lib/supabase-server';
-import { Avatar } from '@/components/ui';
+import { Icon, SportIcon } from '@/components/Icon';
+import { fotoDe, recorteDe } from '@/components/ui';
 
 const load = cache(async (username: string) => {
   const sb = await supabaseServer();
@@ -29,12 +31,12 @@ export async function generateMetadata({ params }: { params: Promise<{ username:
   const sports = d.sports.map((s) => s.sport?.name).filter(Boolean).join(', ');
   return {
     title: `${d.profile.full_name} (@${d.profile.username})`,
-    description: [d.profile.tagline, sports, d.profile.city].filter(Boolean).join(' · '),
+    description: [d.profile.tagline, sports, d.profile.city].filter(Boolean).join(', '),
     openGraph: d.profile.avatar_url ? { images: [d.profile.avatar_url] } : undefined,
   };
 }
 
-const monthYear = new Intl.DateTimeFormat('pt-BR', { month: 'short', year: 'numeric' });
+const monthYear = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' });
 
 export default async function AthletePage({ params }: { params: Promise<{ username: string }> }) {
   const { username } = await params;
@@ -44,119 +46,90 @@ export default async function AthletePage({ params }: { params: Promise<{ userna
   const {
     data: { user },
   } = await sb.auth.getUser();
-  const { profile: p, stats, sports, prompts, records, photos, groups } = d;
+  const { profile: p, stats, sports, prompts, records, photos, groups, hours } = d;
   const isMe = user?.id === p.id;
-  const badges = computeBadges(stats);
+  const earned = computeBadges(stats).filter((b) => b.earned);
   const ig = normalizeInstagram(p.instagram);
-  const treinos = Math.max(stats?.checkins_total ?? 0, stats?.events_going ?? 0);
+  const conta = Array.from({ length: 18 }, (_, i) => hours.filter((h) => Math.floor(h) === i + 5).length);
+  const max = Math.max(1, ...conta);
+  const pico = max / Math.max(1, hours.length) >= 0.2 && hours.length >= 3 ? conta.indexOf(max) + 5 : null;
+  const luz = hours.length ? luzDaHora(conta.indexOf(max) + 5) : 'entardecer';
+  const dias = p.preferred_days.map((d) => WEEKDAYS[d].toLowerCase()).join(', ');
+  const periodos = PERIODS.filter((x) => p.preferred_periods.includes(x.key)).map((x) => x.label.toLowerCase()).join(', ');
 
   return (
-    <article className="pb-10">
-      <div className="h-44 w-full bg-gradient-to-br from-quadra to-asfalto md:h-64">
-        {p.cover_url && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={p.cover_url} alt="" className="h-full w-full object-cover" />
-        )}
-      </div>
-      <div className="mx-auto max-w-5xl px-4">
-        <header className="-mt-14 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-          <div className="flex items-end gap-4">
-            <span className="rounded-full border-4 border-concreto">
-              <Avatar name={p.full_name} url={p.avatar_url} size={112} />
-            </span>
-            <div className="pb-1">
-              <h1 className="text-4xl md:text-5xl">{p.full_name}</h1>
-              <p className="text-meio-fio">
-                @{p.username}
-                {p.pronouns ? ` · ${p.pronouns}` : ''}
-                {p.city ? ` · ${p.city}` : ''}
-              </p>
-            </div>
+    <article>
+      <header className="hero sobre-foto min-h-[560px] pt-20 md:min-h-[640px]">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={fotoDe(p.cover_url ?? p.avatar_url, luz)} alt={p.cover_url || p.avatar_url ? `Foto de ${p.full_name}` : ''} style={recorteDe(p.cover_url ?? p.avatar_url, luz)} />
+        <div className="mx-auto flex w-full max-w-5xl flex-wrap items-end justify-between gap-6 px-5 pb-6">
+          <div>
+            <h1 className="text-[clamp(2.8rem,8vw,5.6rem)]">{p.full_name || 'Atleta'}</h1>
+            <p className="mt-3 text-lg">{[`@${p.username}`, p.pronouns, p.city].filter(Boolean).join(', ')}</p>
+            {p.tagline && <p className="mt-1 text-lg">{p.tagline}</p>}
           </div>
           {isMe && (
-            <Link href="/perfil" className="btn btn-ghost btn-sm self-start md:self-auto">
+            <Link href="/perfil" className="btn btn-ghost">
               Editar perfil
             </Link>
           )}
-        </header>
-
-        {p.tagline && <p className="mt-6 font-display text-3xl font-bold">“{p.tagline}”</p>}
-        {p.bio && <p className="mt-3 max-w-[70ch] whitespace-pre-line">{p.bio}</p>}
-        <div className="mt-4 flex flex-wrap gap-1.5">
-          {sports.map((s) => (
-            <span key={s.sport_id} className={`tag ${s.is_primary ? 'bg-quadra-claro text-quadra' : ''}`}>
-              {s.sport?.emoji} {s.sport?.name}
-            </span>
-          ))}
         </div>
+      </header>
+
+      <div className="mx-auto max-w-5xl px-5">
+        {p.bio && <p className="mt-6 max-w-[60ch] whitespace-pre-line text-xl">{p.bio}</p>}
         {(ig || p.strava_url) && (
-          <p className="mt-3 flex gap-4 font-semibold text-quadra">
-            {ig && <a href={`https://instagram.com/${ig}`} target="_blank" rel="noreferrer">Instagram</a>}
-            {p.strava_url && <a href={p.strava_url} target="_blank" rel="noreferrer">Strava</a>}
+          <p className="mt-5 flex gap-6">
+            {ig && <a className="link" href={`https://instagram.com/${ig}`} target="_blank" rel="noreferrer">Instagram</a>}
+            {p.strava_url && <a className="link" href={p.strava_url} target="_blank" rel="noreferrer">Strava</a>}
           </p>
         )}
+        {stats === null && <p className="mt-8 text-apoio">Recordes, fotos e números deste perfil aparecem só para quem treina nos mesmos grupos.</p>}
 
-        <dl className="mt-8 grid grid-cols-3 gap-4 border-y border-linha py-5">
-          {[
-            [treinos, 'treinos em grupo'],
-            [stats?.week_streak ?? 0, 'semanas seguidas'],
-            [stats?.groups ?? 0, 'grupos'],
-          ].map(([v, l]) => (
-            <div key={l as string}>
-              <dt className="sr-only">{l}</dt>
-              <dd className="font-display text-5xl font-extrabold">{v}</dd>
-              <p className="text-sm text-meio-fio">{l}</p>
+        {hours.length > 0 && (
+          <section className="mt-16">
+            <h2 className="max-w-[20ch] text-4xl">
+              {`${hours.length} treino${hours.length === 1 ? '' : 's'} em turma${pico != null ? `, mais vezes às ${pico}h` : ''}`}
+            </h2>
+            <div role="img" aria-label="Treinos por hora do dia" className="mt-8">
+              <div className="flex h-40 items-end gap-1">
+                {conta.map((n, i) => (
+                  <span key={i} className="flex-1 rounded-[3px]" style={{ height: n ? `${Math.max(5, (n / max) * 100)}%` : 3, background: n ? `var(--luz-${luzDaHora(i + 5)})` : 'var(--linha)' }} />
+                ))}
+              </div>
+              <div className="mt-2 flex gap-1 text-sm text-apoio">
+                {conta.map((_, i) => (
+                  <span key={i} className="flex flex-1 justify-center whitespace-nowrap">
+                    {[6, 12, 18].includes(i + 5) ? `${i + 5}h` : ''}
+                  </span>
+                ))}
+              </div>
             </div>
-          ))}
-        </dl>
-
-        {stats === null && (
-          <p className="mt-6 rounded-xl bg-papel p-4 text-meio-fio">
-            Este atleta mostra recordes, fotos e estatísticas só para quem treina nos mesmos grupos.
-          </p>
+          </section>
         )}
 
-        <div className="mt-8 grid gap-10 lg:grid-cols-[1.4fr_1fr]">
-          <div className="flex flex-col gap-10">
-            {p.current_goal && (
-              <section>
-                <h2 className="text-3xl">Meta atual</h2>
-                <p className="mt-2 text-lg font-semibold">🎯 {p.current_goal}</p>
-              </section>
-            )}
-
+        <div className="mt-20 grid gap-16 lg:grid-cols-[1.4fr_1fr] lg:gap-24">
+          <div className="flex flex-col gap-16">
             {records.length > 0 && (
               <section>
-                <h2 className="text-3xl">Recordes e conquistas</h2>
-                <ul className="mt-3 divide-y divide-linha">
+                <h2 className="text-2xl">Recordes</h2>
+                <ul className="mt-6 flex flex-col gap-6">
                   {records.map((r) => {
-                    const pace = r.kind === 'time' ? paceFor(r.title, r.value_seconds) : '';
+                    const value = formatRecordValue(r);
                     return (
-                      <li key={r.id} className="flex items-center gap-4 py-3">
-                        <span className="text-2xl" aria-hidden>
-                          {r.kind === 'milestone' ? '🏁' : r.sport?.emoji ?? '⏱️'}
-                        </span>
-                        <span className="flex-1">
-                          <strong>{r.title}</strong>
-                          {r.featured && <span className="ml-2 text-sm">⭐</span>}
-                          <span className="block text-sm text-meio-fio">
-                            {[r.event_name, r.achieved_on ? monthYear.format(new Date(r.achieved_on + 'T12:00:00')) : null].filter(Boolean).join(' · ')}
-                            {r.proof_url && (
-                              <>
-                                {' · '}
-                                <a href={r.proof_url} target="_blank" rel="noreferrer" className="underline">
-                                  comprovação
-                                </a>
-                              </>
-                            )}
+                      <li key={r.id} className="flex items-center justify-between gap-4">
+                        <span>
+                          <strong className="text-lg">{r.title}</strong>
+                          <span className="block text-apoio">
+                            {[r.event_name, r.achieved_on ? monthYear.format(new Date(r.achieved_on + 'T12:00:00')) : null, r.kind === 'time' ? paceFor(r.title, r.value_seconds) : null].filter(Boolean).join(', ')}
                           </span>
+                          {r.proof_url && (
+                            <a href={r.proof_url} target="_blank" rel="noreferrer" className="link text-sm">
+                              Ver comprovação
+                            </a>
+                          )}
                         </span>
-                        {formatRecordValue(r) && (
-                          <span className="text-right">
-                            <span className="block font-display text-3xl font-extrabold">{formatRecordValue(r)}</span>
-                            {pace && <span className="text-xs text-meio-fio">{pace}</span>}
-                          </span>
-                        )}
+                        {value ? <span className="numero text-5xl">{value}</span> : <Icon name="flag" size={32} />}
                       </li>
                     );
                   })}
@@ -164,89 +137,67 @@ export default async function AthletePage({ params }: { params: Promise<{ userna
               </section>
             )}
 
-            {photos.length > 0 && (
-              <section>
-                <h2 className="text-3xl">Fotos</h2>
-                <ul className="mt-3 grid grid-cols-3 gap-1">
-                  {photos.map((ph) => (
-                    <li key={ph.id}>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={ph.url} alt={ph.caption ?? ''} className="aspect-[4/5] w-full object-cover" />
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-
             {prompts.length > 0 && (
-              <section className="flex flex-col gap-3">
-                <h2 className="text-3xl">Sobre mim</h2>
-                {prompts.map((q) => (
-                  <div key={q.id} className="rounded-xl bg-papel p-5">
-                    <p className="text-sm font-semibold text-meio-fio">{promptLabel(q.prompt_key)}</p>
-                    <p className="mt-1 font-display text-2xl font-bold leading-tight">{q.answer}</p>
-                  </div>
-                ))}
+              <section>
+                <h2 className="text-2xl">Como é treinar comigo</h2>
+                <dl className="mt-6 flex flex-col gap-7">
+                  {prompts.map((q) => (
+                    <div key={q.id}>
+                      <dt className="text-apoio">{promptLabel(q.prompt_key)}</dt>
+                      <dd className="mt-1 text-2xl font-semibold leading-snug">{q.answer}</dd>
+                    </div>
+                  ))}
+                </dl>
               </section>
             )}
           </div>
 
-          <aside className="flex flex-col gap-8">
-            <section>
-              <h2 className="text-2xl">Troféus</h2>
-              <ul className="mt-3 grid grid-cols-4 gap-3">
-                {badges.map((b) => (
-                  <li key={b.key} className={`flex flex-col items-center gap-1 text-center ${b.earned ? '' : 'opacity-35'}`} title={b.description}>
-                    <span className={`flex h-14 w-14 items-center justify-center rounded-full text-2xl ${b.earned ? 'border-2 border-faixa bg-faixa/15' : 'bg-linha/60'}`}>
-                      {b.emoji}
-                    </span>
-                    <span className="text-xs leading-tight">{b.title}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-
-            {(sports.length > 0 || p.preferred_days.length > 0) && (
+          <aside className="flex flex-col gap-14">
+            {(sports.length > 0 || dias || periodos) && (
               <section>
-                <h2 className="text-2xl">Como treino</h2>
-                <ul className="mt-2 divide-y divide-linha">
+                <h2 className="text-2xl">Esportes</h2>
+                <ul className="mt-5 flex flex-col gap-4">
                   {sports.map((s) => (
-                    <li key={s.sport_id} className="flex justify-between py-2">
-                      <span className="font-semibold">
-                        {s.sport?.emoji} {s.sport?.name}
-                      </span>
-                      <span className="text-sm text-meio-fio">
-                        {LEVEL_LABELS[s.level]}
-                        {s.since_year ? ` · desde ${s.since_year}` : ''}
+                    <li key={s.sport_id} className="flex items-center gap-4">
+                      <SportIcon slug={s.sport?.slug} size={30} />
+                      <strong className="flex-1">{s.sport?.name}</strong>
+                      <span className="text-apoio">{s.since_year ? `desde ${s.since_year}` : LEVEL_LABELS[s.level].toLowerCase()}</span>
+                    </li>
+                  ))}
+                </ul>
+                {(dias || periodos) && <p className="mt-4 text-apoio">{`Costuma treinar ${[dias, periodos && `de ${periodos}`].filter(Boolean).join(', ')}.`}</p>}
+              </section>
+            )}
+            {p.current_goal && (
+              <section>
+                <h2 className="text-2xl">Meta atual</h2>
+                <p className="mt-3 text-2xl font-semibold leading-snug">{p.current_goal}</p>
+              </section>
+            )}
+            {earned.length > 0 && (
+              <section>
+                <h2 className="text-2xl">Conquistas</h2>
+                <ul className="mt-5 flex flex-col gap-4">
+                  {earned.map((b) => (
+                    <li key={b.key} className="flex items-center gap-4">
+                      <Icon name={b.icon} size={30} />
+                      <span>
+                        <strong className="block">{b.title}</strong>
+                        <span className="text-[0.95rem] text-apoio">{b.description}</span>
                       </span>
                     </li>
                   ))}
                 </ul>
-                {p.preferred_days.length > 0 && (
-                  <p className="mt-3 flex flex-wrap gap-1.5">
-                    {WEEKDAYS_SHORT.map((d, i) => (
-                      <span key={d} className="chip" aria-pressed={p.preferred_days.includes(i)}>
-                        {d}
-                      </span>
-                    ))}
-                  </p>
-                )}
-                {p.preferred_periods.length > 0 && (
-                  <p className="mt-2 text-sm text-meio-fio">
-                    Prefere treinar de {PERIODS.filter((x) => p.preferred_periods.includes(x.key)).map((x) => x.label.toLowerCase()).join(', ')}.
-                  </p>
-                )}
               </section>
             )}
-
             {groups.length > 0 && (
               <section>
                 <h2 className="text-2xl">Grupos</h2>
-                <ul className="mt-2 flex flex-col gap-1">
+                <ul className="mt-3 flex flex-col">
                   {groups.map((g) => (
                     <li key={g.id}>
-                      <Link href={`/g/${g.slug}`} className="font-semibold hover:text-quadra">
-                        {g.sport?.emoji} {g.name}
+                      <Link href={`/g/${g.slug}`} className="flex min-h-12 items-center gap-4 font-semibold hover:underline">
+                        <SportIcon slug={g.sport?.slug} size={26} /> {g.name}
                       </Link>
                     </li>
                   ))}
@@ -255,6 +206,20 @@ export default async function AthletePage({ params }: { params: Promise<{ userna
             )}
           </aside>
         </div>
+
+        {photos.length > 0 && (
+          <section className="mt-20">
+            <h2 className="text-2xl">Galeria</h2>
+            <ul className="mt-5 columns-2 gap-1.5 md:columns-3">
+              {photos.map((ph) => (
+                <li key={ph.id} className="mb-1.5 break-inside-avoid">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={ph.url} alt={ph.caption ?? ''} loading="lazy" className="w-full" />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
     </article>
   );

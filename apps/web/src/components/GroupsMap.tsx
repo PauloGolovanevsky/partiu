@@ -5,15 +5,18 @@ import L from 'leaflet';
 import { MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet';
 import { useEffect } from 'react';
 import Link from 'next/link';
-import type { GroupSearchResult } from '@partiu/shared';
+import { ICONS, PALETTES, sportIcon, type GroupSearchResult, type IconName } from '@partiu/shared';
 
-function pin(emoji: string, active = false) {
+const { texto, fundo } = PALETTES.escuro;
+
+/** O mapa é claro nos dois temas, então o pino é sempre escuro. */
+function pin(icon: IconName) {
   return L.divIcon({
     className: '',
-    html: `<div style="display:flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);background:${active ? '#f5c518' : '#0f5b45'};border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.35)"><span style="transform:rotate(45deg);font-size:18px">${emoji}</span></div>`,
-    iconSize: [38, 38],
-    iconAnchor: [19, 38],
-    popupAnchor: [0, -36],
+    html: `<div style="display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:${fundo};border:2px solid ${texto}"><svg width="22" height="22" viewBox="0 0 256 256" fill="${texto}" aria-hidden="true"><path d="${ICONS[icon]}"/></svg></div>`,
+    iconSize: [40, 40],
+    iconAnchor: [20, 20],
+    popupAnchor: [0, -20],
   });
 }
 
@@ -42,15 +45,15 @@ export default function GroupsMap({
   height?: number;
 }) {
   return (
-    <MapContainer center={center} zoom={zoom} style={{ height, width: '100%', borderRadius: 16 }} scrollWheelZoom>
+    <MapContainer center={center} zoom={zoom} style={{ height, width: '100%', borderRadius: 8 }} scrollWheelZoom>
       <TileLayer {...OSM} />
       <Recenter center={center} />
       {groups
         .filter((g) => g.lat != null && g.lng != null)
         .map((g) => (
-          <Marker key={g.id} position={[g.lat!, g.lng!]} icon={pin(g.sport_emoji)}>
+          <Marker key={g.id} position={[g.lat!, g.lng!]} icon={pin(sportIcon(g.sport_slug))}>
             <Popup>
-              <Link href={`/g/${g.slug}`} className="font-semibold text-quadra">
+              <Link href={`/g/${g.slug}`} style={{ color: fundo, fontWeight: 700 }}>
                 {g.name}
               </Link>
               <br />
@@ -64,11 +67,11 @@ export default function GroupsMap({
 }
 
 /** Mapa simples com um ponto (página do grupo). */
-export function SinglePointMap({ lat, lng, emoji, height = 220 }: { lat: number; lng: number; emoji: string; height?: number }) {
+export function SinglePointMap({ lat, lng, sport, height = 220 }: { lat: number; lng: number; sport?: string | null; height?: number }) {
   return (
-    <MapContainer center={[lat, lng]} zoom={15} style={{ height, width: '100%', borderRadius: 12 }} scrollWheelZoom={false}>
+    <MapContainer center={[lat, lng]} zoom={15} style={{ height, width: '100%', borderRadius: 8 }} scrollWheelZoom={false}>
       <TileLayer {...OSM} />
-      <Marker position={[lat, lng]} icon={pin(emoji, true)} />
+      <Marker position={[lat, lng]} icon={pin(sportIcon(sport))} />
     </MapContainer>
   );
 }
@@ -90,11 +93,11 @@ export function PointPicker({
 }) {
   const center: [number, number] = value ? [value.lat, value.lng] : fallback;
   return (
-    <MapContainer center={center} zoom={value ? 15 : 12} style={{ height: 300, width: '100%', borderRadius: 12 }}>
+    <MapContainer center={center} zoom={value ? 15 : 12} style={{ height: 300, width: '100%', borderRadius: 8 }}>
       <TileLayer {...OSM} />
       <Recenter center={center} />
       <ClickHandler onPick={(lat, lng) => onChange({ lat: +lat.toFixed(6), lng: +lng.toFixed(6) })} />
-      {value && <Marker position={[value.lat, value.lng]} icon={pin('📍', true)} />}
+      {value && <Marker position={[value.lat, value.lng]} icon={pin('map-pin')} />}
     </MapContainer>
   );
 }

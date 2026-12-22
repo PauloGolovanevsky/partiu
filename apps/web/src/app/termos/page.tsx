@@ -4,9 +4,9 @@ export const metadata: Metadata = { title: 'Termos e privacidade' };
 
 export default function TermosPage() {
   return (
-    <div className="mx-auto max-w-[70ch] px-4 py-10">
+    <div className="mx-auto max-w-[70ch] px-5 py-10">
       <h1 className="text-5xl">Termos de uso e privacidade</h1>
-      <p className="mt-4 rounded-lg bg-faixa/25 px-3 py-2 text-sm">
+      <p className="mt-4 rounded-lg bg-superficie px-3 py-2 text-sm">
         Texto provisório do MVP. Revise com um advogado antes do lançamento público (LGPD).
       </p>
       <h2 className="mt-8 text-3xl">O que é o Partiu</h2>

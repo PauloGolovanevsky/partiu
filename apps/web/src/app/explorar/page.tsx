@@ -13,7 +13,7 @@ export default async function ExplorarPage() {
   const sb = await supabaseServer();
   const sports = await listSports(sb).catch(() => []);
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8">
+    <div className="mx-auto max-w-6xl px-5 py-8">
       <h1 className="text-5xl">Explorar grupos</h1>
       <Suspense>
         <Explorer sports={sports} />

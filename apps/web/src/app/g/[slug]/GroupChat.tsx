@@ -56,16 +56,16 @@ export function GroupChat({ groupId, userId }: { groupId: string; userId: string
   return (
     <div className="panel flex flex-col">
       <ol ref={listRef} className="flex h-96 flex-col gap-3 overflow-y-auto p-4" aria-live="polite">
-        {messages.length === 0 && <li className="m-auto text-meio-fio">Comece a conversa com a turma.</li>}
+        {messages.length === 0 && <li className="m-auto text-apoio">Comece a conversa com a turma.</li>}
         {messages.map((m) => {
           const mine = m.user_id === userId;
           return (
             <li key={m.id} className={`flex max-w-[85%] gap-2 ${mine ? 'self-end flex-row-reverse' : ''}`}>
               {!mine && <Avatar name={m.author?.full_name ?? '?'} url={m.author?.avatar_url} size={30} />}
-              <div className={`rounded-2xl px-3 py-2 ${mine ? 'bg-quadra text-white' : 'bg-concreto'}`}>
+              <div className={`rounded-2xl px-3 py-2 ${mine ? 'bg-acao text-sobre-acao' : 'bg-fundo'}`}>
                 {!mine && <p className="text-sm font-semibold">{m.author?.full_name || 'Atleta'}</p>}
                 <p className="whitespace-pre-line break-words">{m.body}</p>
-                <p className={`text-right text-xs ${mine ? 'text-white/70' : 'text-meio-fio'}`}>{timeFmt.format(new Date(m.created_at))}</p>
+                <p className={`text-right text-xs ${mine ? 'opacity-75' : 'text-apoio'}`}>{timeFmt.format(new Date(m.created_at))}</p>
               </div>
             </li>
           );
