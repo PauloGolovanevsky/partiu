@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { colors, fonts } from '../../src/theme';
 
@@ -19,7 +19,12 @@ export default function TabsLayout() {
         tabBarActiveTintColor: colors.quadra,
         tabBarInactiveTintColor: colors.meioFio,
         tabBarLabelStyle: { fontFamily: fonts.semibold, fontSize: 11 },
-        tabBarStyle: { backgroundColor: colors.papel, borderTopColor: colors.linha },
+        tabBarStyle: {
+          backgroundColor: colors.papel,
+          borderTopColor: colors.linha,
+          // no navegador a altura padrão corta o texto das abas
+          ...(Platform.OS === 'web' ? { height: 68, paddingBottom: 10 } : null),
+        },
         headerStyle: { backgroundColor: colors.papel },
         headerTitleStyle: { fontFamily: fonts.display, fontSize: 24 },
         headerTitleAlign: 'left',
