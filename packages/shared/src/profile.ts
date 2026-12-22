@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import type { DB, Sport } from './api';
+import { getTrainingHours, type DB, type Sport } from './api';
+import type { IconName } from './icons';
 import type { Enums, Tables } from './database.types';
 
 export type FullProfile = Tables<'profiles'>;
@@ -131,21 +132,21 @@ export function paceFor(title: string, seconds: number | null): string {
   return `${formatDuration(Math.round(secPerKm))}/km`;
 }
 
-// ---------- Troféus automáticos (estilo "trophy case") ----------
-export type Badge = { key: string; emoji: string; title: string; description: string; earned: boolean };
+// ---------- Conquistas automáticas ----------
+export type Badge = { key: string; icon: IconName; title: string; description: string; earned: boolean };
 
 export function computeBadges(s: ProfileStats | null): Badge[] {
   const st = s ?? { groups: 0, checkins_total: 0, checkins_year: 0, events_going: 0, groups_created: 0, sports: 0, records: 0, week_streak: 0, member_since: null };
   const treinos = Math.max(st.checkins_total, st.events_going);
   return [
-    { key: 'primeiro', emoji: '👟', title: 'Primeiro treino', description: 'Participou do primeiro encontro', earned: treinos >= 1 },
-    { key: 'dez', emoji: '🔟', title: '10 treinos', description: 'Dez encontros em grupo', earned: treinos >= 10 },
-    { key: 'cinquenta', emoji: '🏅', title: '50 treinos', description: 'Cinquenta encontros em grupo', earned: treinos >= 50 },
-    { key: 'sequencia', emoji: '🔥', title: '4 semanas seguidas', description: 'Treinou em grupo 4 semanas sem parar', earned: st.week_streak >= 4 },
-    { key: 'multi', emoji: '🎯', title: 'Multiesportista', description: 'Pratica 3 modalidades ou mais', earned: st.sports >= 3 },
-    { key: 'turma', emoji: '🤝', title: 'Da turma', description: 'Faz parte de 3 grupos', earned: st.groups >= 3 },
-    { key: 'organizador', emoji: '📣', title: 'Organizador', description: 'Criou um grupo', earned: st.groups_created >= 1 },
-    { key: 'recorde', emoji: '⏱️', title: 'Recordista', description: 'Registrou um recorde pessoal', earned: st.records >= 1 },
+    { key: 'primeiro', icon: 'sneaker', title: 'Primeiro treino', description: 'Participou do primeiro encontro', earned: treinos >= 1 },
+    { key: 'dez', icon: 'medal', title: '10 treinos', description: 'Dez encontros em grupo', earned: treinos >= 10 },
+    { key: 'cinquenta', icon: 'trophy', title: '50 treinos', description: 'Cinquenta encontros em grupo', earned: treinos >= 50 },
+    { key: 'sequencia', icon: 'fire', title: '4 semanas seguidas', description: 'Treinou em grupo 4 semanas sem parar', earned: st.week_streak >= 4 },
+    { key: 'multi', icon: 'target', title: 'Multiesportista', description: 'Pratica 3 modalidades ou mais', earned: st.sports >= 3 },
+    { key: 'turma', icon: 'handshake', title: 'Da turma', description: 'Faz parte de 3 grupos', earned: st.groups >= 3 },
+    { key: 'organizador', icon: 'megaphone', title: 'Organizador', description: 'Criou um grupo', earned: st.groups_created >= 1 },
+    { key: 'recorde', icon: 'timer', title: 'Recordista', description: 'Registrou um recorde pessoal', earned: st.records >= 1 },
   ];
 }
 
@@ -238,22 +239,25 @@ export type AthleteProfile = {
   profile: FullProfile;
   sports: ProfileSportDetail[];
   prompts: ProfilePrompt[];
-  records: (PersonalRecord & { sport: Pick<Sport, 'emoji' | 'name' | 'slug'> | null })[];
+  records: (PersonalRecord & { sport: Pick<Sport, 'name' | 'slug'> | null })[];
   photos: ProfilePhoto[];
   stats: ProfileStats | null;
-  groups: { id: string; slug: string; name: string; sport: { emoji: string } | null }[];
+  groups: { id: string; slug: string; name: string; sport: { slug: string } | null }[];
+  /** horas dos treinos feitos; vazio quando o perfil é restrito */
+  hours: number[];
 };
 
 /** Tudo o que a tela de perfil precisa, numa chamada. */
 export async function getAthleteProfile(sb: DB, profile: FullProfile): Promise<AthleteProfile> {
   const id = profile.id;
-  const [sports, prompts, records, photos, stats, groups] = await Promise.all([
+  const [sports, prompts, records, photos, stats, groups, hours] = await Promise.all([
     sb.from('profile_sports').select('*, sport:sports(*)').eq('profile_id', id),
     sb.from('profile_prompts').select('*').eq('profile_id', id).order('sort'),
-    sb.from('personal_records').select('*, sport:sports(emoji, name, slug)').eq('profile_id', id).order('featured', { ascending: false }).order('achieved_on', { ascending: false, nullsFirst: false }),
+    sb.from('personal_records').select('*, sport:sports(name, slug)').eq('profile_id', id).order('featured', { ascending: false }).order('achieved_on', { ascending: false, nullsFirst: false }),
     sb.from('profile_photos').select('*').eq('profile_id', id).order('sort').order('created_at', { ascending: false }),
     sb.rpc('get_profile_stats', { p_user: id }),
-    sb.from('group_members').select('group:groups(id, slug, name, is_public, sport:sports(emoji))').eq('user_id', id).eq('status', 'active'),
+    sb.from('group_members').select('group:groups(id, slug, name, is_public, sport:sports(slug))').eq('user_id', id).eq('status', 'active'),
+    getTrainingHours(sb, id).catch(() => [] as number[]),
   ]);
   const sp = ((sports.data ?? []) as unknown as ProfileSportDetail[]).sort((a, b) => Number(b.is_primary) - Number(a.is_primary));
   return {
@@ -262,6 +266,7 @@ export async function getAthleteProfile(sb: DB, profile: FullProfile): Promise<A
     prompts: prompts.data ?? [],
     records: (records.data ?? []) as unknown as AthleteProfile['records'],
     photos: photos.data ?? [],
+    hours: stats.data ? hours : [],
     stats: (stats.data as unknown as ProfileStats) ?? null,
     groups: ((groups.data ?? []) as unknown as { group: AthleteProfile['groups'][number] & { is_public: boolean } | null }[])
       .map((g) => g.group)

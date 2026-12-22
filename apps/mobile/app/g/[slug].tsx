@@ -1,14 +1,14 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Image, Linking, Platform, Pressable, RefreshControl, ScrollView, Share, Text, View } from 'react-native';
-import { Link, Stack, router, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { Linking, Platform, Pressable, RefreshControl, ScrollView, Share, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   LEVEL_LABELS,
-  RSVP_LABELS,
   ROLE_LABELS,
   WEEKDAYS,
   claimGroup,
   formatMembers,
-  formatRelativeDay,
   formatTime,
   getGroupBySlug,
   getGroupWhatsapp,
@@ -19,6 +19,8 @@ import {
   getUpcomingEvents,
   joinGroup,
   leaveGroup,
+  luzDaHora,
+  luzDe,
   mapsUrl,
   normalizeInstagram,
   reportGroup,
@@ -32,13 +34,17 @@ import {
 import { supabase } from '../../src/lib/supabase';
 import { Alert } from '../../src/lib/alert';
 import { useAuth } from '../../src/lib/auth';
-import { Avatar, Button, Card, Chip, ErrorText, H, Tag, Txt } from '../../src/components/ui';
-import { colors } from '../../src/theme';
+import { Icon, SportIcon } from '../../src/components/Icon';
+import { BotaoVou, LinhaTreino, quemVai } from '../../src/components/Treino';
+import { Avatar, Button, Carregando, Detalhes, ErrorText, Foto, H, IconButton, Notice, Numero, Section, TextButton, Txt, Vazio } from '../../src/components/ui';
+import { GUTTER, SobreFoto, useBarraClara, useColors } from '../../src/theme';
 
 type Membership = { role: 'owner' | 'admin' | 'member'; status: 'active' | 'pending' } | null;
 const SITE = 'https://partiu.app';
 
 export default function GroupScreen() {
+  const colors = useColors();
+  const insets = useSafeAreaInsets();
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const { user } = useAuth();
   const [g, setG] = useState<GroupWithSport | null | undefined>(undefined);
@@ -50,6 +56,8 @@ export default function GroupScreen() {
   const [members, setMembers] = useState<MemberWithProfile[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  useBarraClara(!!g);
 
   const load = useCallback(async () => {
     try {
@@ -80,12 +88,18 @@ export default function GroupScreen() {
     load();
   }, [load]);
 
-  if (g === undefined) return <Txt style={{ padding: 24 }} muted>Carregando…</Txt>;
+  if (g === undefined)
+    return (
+      <View style={{ paddingTop: insets.top }}>
+        <Carregando />
+      </View>
+    );
   if (g === null)
     return (
-      <View style={{ padding: 24, gap: 12 }}>
-        <H>Grupo não encontrado</H>
-        <ErrorText>{error}</ErrorText>
+      <View style={{ padding: GUTTER, paddingTop: insets.top + GUTTER }}>
+        <Vazio title="Grupo não encontrado" text={error || 'O link pode estar errado ou o grupo foi removido.'}>
+          <Button label="Explorar grupos" onPress={() => router.replace('/explorar')} />
+        </Vazio>
       </View>
     );
 
@@ -149,197 +163,187 @@ export default function GroupScreen() {
       }
     };
     if (Platform.OS === 'ios') {
-      Alert.prompt('Reivindicar grupo', 'Como podemos confirmar que você organiza este grupo? (ex.: seu @ no Instagram do grupo)', (msg) => send(msg ?? ''));
+      Alert.prompt('Assumir grupo', 'Como podemos confirmar que você organiza este grupo? (ex.: seu @ no Instagram do grupo)', (msg) => send(msg ?? ''));
     } else {
-      Alert.alert('Reivindicar grupo', 'Vamos entrar em contato pelo seu e-mail para confirmar que você organiza o grupo.', [
+      Alert.alert('Assumir grupo', 'Vamos entrar em contato pelo seu e-mail para confirmar que você organiza o grupo.', [
         { text: 'Cancelar', style: 'cancel' },
         { text: 'Enviar pedido', onPress: () => send('Pedido enviado pelo app Android') },
       ]);
     }
   }
 
+  const luz = events[0] ? luzDe(events[0].starts_at) : schedules[0] ? luzDaHora(Number(schedules[0].start_time.slice(0, 2))) : 'dia';
+  const papel = !g.is_claimed
+    ? 'Este grupo foi cadastrado pela curadoria do Partiu e ainda não tem organizador.'
+    : isActive
+      ? membership!.role === 'member'
+        ? null
+        : `Você é ${ROLE_LABELS[membership!.role].toLowerCase()} deste grupo. Para editar agenda, membros e dados, use o painel em ${SITE.replace('https://', '')}.`
+      : membership?.status === 'pending'
+        ? 'Seu pedido está aguardando aprovação.'
+        : null;
+
   return (
-    <>
-      <Stack.Screen
-        options={{
-          title: '',
-          headerRight: () => (
-            <Pressable accessibilityLabel="Compartilhar grupo" onPress={() => Share.share({ message: `${g.name} no Partiu: ${SITE}/g/${g.slug}` })}>
-              <Txt weight="semibold" style={{ color: colors.quadra }}>
-                Compartilhar
+    <ScrollView
+      style={{ flex: 1, backgroundColor: colors.fundo }}
+      contentContainerStyle={{ gap: 40, paddingBottom: insets.bottom + 40 }}
+      refreshControl={<RefreshControl refreshing={false} tintColor={colors.apoio} onRefresh={load} />}
+    >
+      <SobreFoto>
+        <Topo>
+          <Foto url={g.cover_url} luz={luz} style={{ position: 'absolute', left: 0, right: 0, top: 0, width: '100%', height: 400 }} />
+          <LinearGradient pointerEvents="none" colors={['rgba(13,16,20,0.6)', 'rgba(13,16,20,0)']} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 130 }} />
+          <LinearGradient
+            pointerEvents="none"
+            colors={['rgba(13,16,20,0)', 'rgba(13,16,20,0.85)', '#0D1014']}
+            locations={[0, 0.6, 0.96]}
+            style={{ position: 'absolute', left: 0, right: 0, top: 160, height: 242 }}
+          />
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 12, paddingTop: insets.top + 6 }}>
+            <IconButton sobreFoto icon="caret-left" label="Voltar" onPress={() => (router.canGoBack() ? router.back() : router.replace('/explorar'))} />
+            <IconButton sobreFoto icon="export" label="Compartilhar grupo" onPress={() => Share.share({ message: `${g.name} no Partiu: ${SITE}/g/${g.slug}` })} />
+          </View>
+          <View style={{ paddingHorizontal: GUTTER, gap: 10 }}>
+            <H size={g.name.length > 24 ? 34 : 42}>{g.name}</H>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <SportIcon slug={g.sport?.slug} size={22} />
+              <Txt weight="semibold" style={{ flex: 1 }}>
+                {[g.sport?.name, g.neighborhood, g.city].filter(Boolean).join(', ')}
               </Txt>
-            </Pressable>
-          ),
-        }}
-      />
-      <ScrollView contentContainerStyle={{ paddingBottom: 40 }} refreshControl={<RefreshControl refreshing={false} onRefresh={load} />}>
-        {g.cover_url && <Image source={{ uri: g.cover_url }} style={{ width: '100%', height: 190 }} />}
-        <View style={{ padding: 16, gap: 16 }}>
-          <View style={{ gap: 6 }}>
-            <Txt weight="semibold" style={{ color: colors.quadra }}>
-              {g.sport?.emoji} {g.sport?.name}
-            </Txt>
-            <H size={38}>{g.name}</H>
-            <Txt muted>{[g.neighborhood, g.city, g.state].filter(Boolean).join(', ')}</Txt>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
-              <Tag label={LEVEL_LABELS[g.level]} />
-              {g.beginner_friendly && <Tag label="Aceita iniciantes" />}
-              {g.women_only && <Tag label="Só mulheres" />}
-              <Tag label={g.is_free ? 'Gratuito' : g.price_info || 'Pago'} />
-              {g.verified && <Tag label="Verificado" tone="green" />}
-              {g.is_demo && <Tag label="Demonstração" tone="yellow" />}
+            </View>
+            <Detalhes
+              items={[
+                g.is_claimed && formatMembers(g.member_count),
+                LEVEL_LABELS[g.level].toLowerCase(),
+                g.beginner_friendly && g.level !== 'iniciante' && 'aceita iniciantes',
+                g.women_only && 'só mulheres',
+                g.is_free ? 'gratuito' : g.price_info || 'pago',
+                g.verified && 'verificado',
+                g.is_demo && 'grupo de demonstração',
+              ]}
+            />
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+              {g.is_claimed && !membership && <Button label={g.join_policy === 'approval' ? 'Pedir para entrar' : 'Entrar no grupo'} onPress={onJoin} loading={busy} style={{ flex: 1 }} />}
+              {isActive && <Button label="Conversa" icon={<Icon name="chat-circle" size={22} color="#0D1014" />} onPress={() => router.push(`/chat/${g.id}`)} style={{ flex: 1 }} />}
+              {whatsapp && <IconButton outline size={54} icon="whatsapp-logo" label="Abrir grupo no WhatsApp" onPress={() => Linking.openURL(whatsapp)} />}
             </View>
           </View>
+        </Topo>
+      </SobreFoto>
 
-          <Card style={{ gap: 12 }}>
-            <View>
-              <H size={24}>{g.is_claimed ? formatMembers(g.member_count) : 'Sem organizador ainda'}</H>
-              <Txt muted style={{ fontSize: 14 }}>
-                {!g.is_claimed
-                  ? 'Cadastrado pela curadoria do Partiu.'
-                  : isActive
-                    ? `Você é ${ROLE_LABELS[membership!.role].toLowerCase()} deste grupo.`
-                    : membership?.status === 'pending'
-                      ? 'Seu pedido está aguardando aprovação.'
-                      : 'Entre para confirmar presença e conversar com a turma.'}
-              </Txt>
-            </View>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {g.is_claimed && !membership && (
-                <Button label={g.join_policy === 'approval' ? 'Pedir para entrar' : 'Entrar no grupo'} onPress={onJoin} loading={busy} />
-              )}
-              {isActive && <Button label="Conversa" variant="ghost" onPress={() => router.push(`/chat/${g.id}`)} />}
-              {whatsapp && <Button label="WhatsApp" variant="faixa" onPress={() => Linking.openURL(whatsapp)} />}
-              {membership && membership.role !== 'owner' && (
-                <Button label={membership.status === 'pending' ? 'Cancelar pedido' : 'Sair'} variant="ghost" onPress={onLeave} />
-              )}
-            </View>
-            {(membership?.role === 'owner' || membership?.role === 'admin') && (
-              <Txt muted style={{ fontSize: 13 }}>
-                Para editar a agenda, membros e dados, use o painel em {SITE.replace('https://', '')}.
-              </Txt>
-            )}
-          </Card>
+      {(papel || error) && (
+        <Section>
           <ErrorText>{error}</ErrorText>
+          {papel ? <Notice>{papel}</Notice> : null}
+        </Section>
+      )}
 
-          {members.length > 0 && (
-            <View style={{ gap: 8 }}>
-              <H size={26}>Quem treina aqui</H>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14 }}>
-                {members.slice(0, 30).map((m) => (
-                  <Pressable
-                    key={m.user_id}
-                    accessibilityRole="link"
-                    accessibilityLabel={`Perfil de ${m.profile?.full_name ?? 'atleta'}`}
-                    onPress={() => m.profile?.username && router.push(`/u/${m.profile.username}`)}
-                    style={{ alignItems: 'center', width: 64, gap: 4 }}
-                  >
-                    <Avatar name={m.profile?.full_name ?? '?'} url={m.profile?.avatar_url} size={52} />
-                    <Txt numberOfLines={1} style={{ fontSize: 12 }}>
-                      {m.profile?.full_name?.split(' ')[0] || 'Atleta'}
-                    </Txt>
-                  </Pressable>
-                ))}
-              </ScrollView>
-            </View>
-          )}
+      <Section title="Próximos treinos" style={{ gap: 20 }}>
+        {events.length === 0 && <Txt muted>Nenhum treino marcado ainda.</Txt>}
+        {events.map((e) => (
+          <LinhaTreino
+            key={e.id}
+            id={e.id}
+            startsAt={e.starts_at}
+            titulo={e.title}
+            cancelado={e.cancelled}
+            detalhe={`${quemVai(e.going_count, rsvps[e.id] === 'going')}${e.capacity ? `, ${e.capacity} vagas` : ''}`}
+            direita={isActive && !e.cancelled ? <BotaoVou small startsAt={e.starts_at} status={rsvps[e.id]} lotado={e.capacity != null && e.going_count >= e.capacity} onPress={() => onRsvp(e, 'going')} /> : undefined}
+          />
+        ))}
+      </Section>
 
-          {!g.is_claimed && (
-            <Card style={{ gap: 8, borderStyle: 'dashed', borderWidth: 2 }}>
-              <H size={22}>Você organiza este grupo?</H>
-              <Txt muted>Reivindique o perfil para publicar a agenda e receber membros.</Txt>
-              <Button label="Reivindicar grupo" variant="ghost" small onPress={onClaim} style={{ alignSelf: 'flex-start' }} />
-            </Card>
-          )}
-
-          {g.description ? (
-            <View style={{ gap: 6 }}>
-              <H size={26}>Sobre</H>
-              <Txt>{g.description}</Txt>
-              {g.pace_info ? (
-                <Txt>
-                  <Txt weight="bold">Ritmo: </Txt>
-                  {g.pace_info}
-                </Txt>
-              ) : null}
-            </View>
-          ) : null}
-
-          <View style={{ gap: 8 }}>
-            <H size={26}>Próximos encontros</H>
-            {events.length === 0 && <Txt muted>Nenhum encontro marcado ainda.</Txt>}
-            {events.map((e) => (
-              <Card key={e.id} style={{ gap: 8, opacity: e.cancelled ? 0.6 : 1 }}>
-                <Link href={`/e/${e.id}`} asChild>
-                  <Pressable>
-                    <H size={22}>{formatRelativeDay(e.starts_at)}</H>
-                    <Txt weight="semibold">{e.title}</Txt>
-                    <Txt muted style={{ fontSize: 14 }}>
-                      {e.cancelled ? 'Cancelado' : `${e.going_count} confirmado${e.going_count === 1 ? '' : 's'}${e.capacity ? ` de ${e.capacity}` : ''}`}
-                    </Txt>
-                  </Pressable>
-                </Link>
-                {isActive && !e.cancelled && (
-                  <View style={{ flexDirection: 'row', gap: 6 }}>
-                    {(['going', 'maybe', 'not_going'] as const).map((st) => (
-                      <Chip key={st} label={RSVP_LABELS[st]} active={rsvps[e.id] === st} onPress={() => onRsvp(e, st)} />
-                    ))}
-                  </View>
-                )}
-              </Card>
-            ))}
-          </View>
-
-          <Card style={{ gap: 6 }}>
-            <H size={24}>Agenda fixa</H>
-            {schedules.length === 0 && <Txt muted>Sem horário fixo.</Txt>}
-            {schedules.map((sc) => (
-              <View key={sc.id} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 }}>
-                <View>
-                  <Txt weight="bold">{WEEKDAYS[sc.weekday]}</Txt>
-                  <Txt muted style={{ fontSize: 13 }}>
-                    {sc.title}
-                  </Txt>
-                </View>
-                <H size={24}>{formatTime(sc.start_time)}</H>
-              </View>
-            ))}
-          </Card>
-
-          {(g.meeting_point || map) && (
-            <Card style={{ gap: 8 }}>
-              <H size={24}>Ponto de encontro</H>
-              {g.meeting_point && <Txt>{g.meeting_point}</Txt>}
-              {map && <Button label="Abrir no mapa" variant="ghost" small onPress={() => Linking.openURL(map)} style={{ alignSelf: 'flex-start' }} />}
-            </Card>
-          )}
-
-          {ig && (
-            <Pressable onPress={() => Linking.openURL(`https://instagram.com/${ig}`)}>
-              <Txt weight="semibold" style={{ color: colors.quadra }}>
-                Instagram: @{ig}
+      {g.description || g.pace_info ? (
+        <Section title="Sobre">
+          {g.description ? <Txt size={17}>{g.description}</Txt> : null}
+          {g.pace_info ? (
+            <Txt size={17}>
+              <Txt size={17} weight="bold">
+                Ritmo:{' '}
               </Txt>
-            </Pressable>
-          )}
+              {g.pace_info}
+            </Txt>
+          ) : null}
+        </Section>
+      ) : null}
 
-          {user && (
-            <Pressable
-              onPress={() =>
-                Alert.alert('Denunciar grupo', 'Quer denunciar este grupo por conteúdo ou comportamento inadequado?', [
-                  { text: 'Cancelar', style: 'cancel' },
-                  {
-                    text: 'Denunciar',
-                    style: 'destructive',
-                    onPress: () => reportGroup(supabase, g.id, user.id, 'Denúncia enviada pelo app').then(() => Alert.alert('Denúncia enviada. Obrigado.')),
-                  },
-                ])
-              }
-            >
-              <Text style={{ color: colors.meioFio, textDecorationLine: 'underline' }}>Denunciar este grupo</Text>
-            </Pressable>
-          )}
-        </View>
-      </ScrollView>
-    </>
+      {members.length > 0 && (
+        <Section title="Quem treina aqui">
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -GUTTER }} contentContainerStyle={{ gap: 16, paddingHorizontal: GUTTER }}>
+            {members.slice(0, 30).map((m) => (
+              <Pressable
+                key={m.user_id}
+                accessibilityRole="link"
+                accessibilityLabel={`Perfil de ${m.profile?.full_name ?? 'atleta'}`}
+                onPress={() => m.profile?.username && router.push(`/u/${m.profile.username}`)}
+                style={{ alignItems: 'center', width: 64, gap: 6 }}
+              >
+                <Avatar name={m.profile?.full_name ?? '?'} url={m.profile?.avatar_url} size={60} />
+                <Txt size={13} numberOfLines={1}>
+                  {m.profile?.full_name?.split(' ')[0] || 'Atleta'}
+                </Txt>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </Section>
+      )}
+
+      {schedules.length > 0 && (
+        <Section title="Toda semana">
+          {schedules.map((sc) => (
+            <View key={sc.id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 16 }}>
+              <View style={{ flex: 1 }}>
+                <Txt weight="bold" size={17}>
+                  {WEEKDAYS[sc.weekday]}
+                </Txt>
+                <Txt muted size={15}>
+                  {sc.title}
+                </Txt>
+              </View>
+              <Numero size={34}>{formatTime(sc.start_time)}</Numero>
+            </View>
+          ))}
+        </Section>
+      )}
+
+      {(g.meeting_point || map) && (
+        <Section title="Ponto de encontro">
+          {g.meeting_point && <Txt size={17}>{g.meeting_point}</Txt>}
+          {map && <Button label="Abrir no mapa" variant="outline" small icon={<Icon name="map-pin" size={20} />} onPress={() => Linking.openURL(map)} style={{ alignSelf: 'flex-start' }} />}
+        </Section>
+      )}
+
+      {!g.is_claimed && (
+        <Section title="Você organiza este grupo?">
+          <Txt muted>Assuma o perfil para publicar a agenda e receber membros.</Txt>
+          <Button label="Assumir este grupo" variant="outline" small onPress={onClaim} style={{ alignSelf: 'flex-start' }} />
+        </Section>
+      )}
+
+      <Section style={{ gap: 0 }}>
+        {ig && <TextButton label={`@${ig} no Instagram`} onPress={() => Linking.openURL(`https://instagram.com/${ig}`)} />}
+        {membership && membership.role !== 'owner' && <TextButton label={membership.status === 'pending' ? 'Cancelar pedido' : 'Sair do grupo'} muted onPress={onLeave} />}
+        {user && (
+          <TextButton
+            muted
+            label="Denunciar grupo"
+            onPress={() =>
+              Alert.alert('Denunciar grupo', 'Quer denunciar este grupo por conteúdo ou comportamento inadequado?', [
+                { text: 'Cancelar', style: 'cancel' },
+                {
+                  text: 'Denunciar',
+                  style: 'destructive',
+                  onPress: () => reportGroup(supabase, g.id, user.id, 'Denúncia enviada pelo app').then(() => Alert.alert('Denúncia enviada. Obrigado.')).catch((e) => setError((e as Error).message)),
+                },
+              ])
+            }
+          />
+        )}
+      </Section>
+    </ScrollView>
   );
 }
+
+const Topo = ({ children }: { children: ReactNode }) => (
+  <View style={{ backgroundColor: '#0D1014', minHeight: 460, justifyContent: 'space-between', paddingBottom: 28 }}>{children}</View>
+);

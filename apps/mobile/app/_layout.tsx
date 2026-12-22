@@ -1,17 +1,16 @@
 import { useEffect } from 'react';
+import { Platform, View } from 'react-native';
 import { Stack, router, useSegments } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
-import { useFonts, Barlow_400Regular, Barlow_500Medium, Barlow_600SemiBold, Barlow_700Bold } from '@expo-google-fonts/barlow';
-import { BarlowCondensed_700Bold, BarlowCondensed_800ExtraBold } from '@expo-google-fonts/barlow-condensed';
+import { useFonts } from 'expo-font';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '../src/lib/auth';
-import { colors, fonts } from '../src/theme';
+import { ThemeProvider, fontAssets, fonts, useTheme } from '../src/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 /** Rotas abertas a visitantes (links compartilhados de grupo, encontro e perfil). */
-const PUBLIC = new Set(['(auth)', 'g', 'e', 'u', 'auth']);
+const PUBLIC = new Set(['(auth)', 'g', 'e', 'u', 'auth', 'ajustes']);
 
 function Guard() {
   const { user, profile, ready, guest } = useAuth();
@@ -33,49 +32,57 @@ function Guard() {
   return null;
 }
 
-export default function RootLayout() {
-  const [loaded] = useFonts({
-    Barlow_400Regular,
-    Barlow_500Medium,
-    Barlow_600SemiBold,
-    Barlow_700Bold,
-    BarlowCondensed_700Bold,
-    BarlowCondensed_800ExtraBold,
-  });
-
-  useEffect(() => {
-    if (loaded) SplashScreen.hideAsync().catch(() => {});
-  }, [loaded]);
-
-  if (!loaded) return null;
-
+function Telas() {
+  const { colors } = useTheme();
   return (
-    <SafeAreaProvider>
-      <AuthProvider>
-        <Guard />
-        <StatusBar style="dark" />
+    <View style={{ flex: 1, backgroundColor: colors.fundo }}>
+      {/* no navegador do computador o app fica numa coluna de largura de celular */}
+      <View style={[{ flex: 1 }, Platform.OS === 'web' && { width: '100%', maxWidth: 520, alignSelf: 'center' }]}>
         <Stack
           screenOptions={{
-            headerStyle: { backgroundColor: colors.papel },
-            headerTitleStyle: { fontFamily: fonts.display, fontSize: 20 },
-            headerTintColor: colors.asfalto,
+            headerStyle: { backgroundColor: colors.fundo },
+            headerTitleStyle: { fontFamily: fonts.titulo, fontSize: 18 },
+            headerTintColor: colors.texto,
             headerShadowVisible: false,
-            contentStyle: { backgroundColor: colors.concreto },
+            contentStyle: { backgroundColor: colors.fundo },
             headerBackTitle: 'Voltar',
           }}
         >
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="(auth)" options={{ headerShown: false }} />
           <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />
-          <Stack.Screen name="g/[slug]" options={{ title: '' }} />
-          <Stack.Screen name="e/[id]" options={{ title: 'Encontro' }} />
-          <Stack.Screen name="u/[username]" options={{ title: '' }} />
+          <Stack.Screen name="g/[slug]" options={{ headerShown: false }} />
+          <Stack.Screen name="e/[id]" options={{ headerShown: false }} />
+          <Stack.Screen name="u/[username]" options={{ headerShown: false }} />
           <Stack.Screen name="chat/[id]" options={{ title: 'Conversa' }} />
+          <Stack.Screen name="agenda" options={{ title: 'Sua agenda' }} />
+          <Stack.Screen name="ajustes" options={{ title: 'Ajustes' }} />
           <Stack.Screen name="perfil/editar" options={{ title: 'Editar perfil', presentation: 'modal' }} />
           <Stack.Screen name="perfil/recorde" options={{ title: 'Novo recorde', presentation: 'modal' }} />
           <Stack.Screen name="auth/callback" options={{ headerShown: false }} />
         </Stack>
-      </AuthProvider>
+      </View>
+    </View>
+  );
+}
+
+export default function RootLayout() {
+  const [loaded, error] = useFonts(fontAssets);
+
+  useEffect(() => {
+    if (loaded || error) SplashScreen.hideAsync().catch(() => {});
+  }, [loaded, error]);
+
+  if (!loaded && !error) return null;
+
+  return (
+    <SafeAreaProvider>
+      <ThemeProvider>
+        <AuthProvider>
+          <Guard />
+          <Telas />
+        </AuthProvider>
+      </ThemeProvider>
     </SafeAreaProvider>
   );
 }

@@ -11,14 +11,12 @@ export function GroupsMap(_: { groups: GroupSearchResult[]; center: { lat: numbe
   );
 }
 
-export function PointPicker(_: {
+export function PointPicker({ value }: {
   value: { lat: number; lng: number } | null;
   onChange: (v: { lat: number; lng: number }) => void;
   fallback: { lat: number; lng: number };
 }) {
   return (
-    <View style={{ padding: 12 }}>
-      <Txt muted>Use o botão &quot;Usar minha localização&quot; para marcar o ponto.</Txt>
-    </View>
+    <Txt weight="semibold">{value ? 'Ponto marcado na sua localização.' : 'Nenhum ponto marcado ainda.'}</Txt>
   );
 }

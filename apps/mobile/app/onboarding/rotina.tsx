@@ -1,11 +1,10 @@
 import { useState } from 'react';
-import { View } from 'react-native';
 import { router } from 'expo-router';
 import { PERIODS, WEEKDAYS_SHORT } from '@partiu/shared';
 import { useAuth } from '../../src/lib/auth';
 import { supabase } from '../../src/lib/supabase';
 import { OnboardingFrame } from '../../src/components/OnboardingFrame';
-import { Chip, ErrorText, Field, Txt } from '../../src/components/ui';
+import { Chip, Chips, ErrorText, Field, H } from '../../src/components/ui';
 
 type Period = 'manha' | 'tarde' | 'noite';
 
@@ -41,18 +40,14 @@ export default function StepRotina() {
       onSkip={() => router.push('/onboarding/local')}
       busy={busy}
     >
-      <Txt weight="bold" style={{ fontSize: 18 }}>
-        Dias
-      </Txt>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      <H size={22}>Dias</H>
+      <Chips>
         {WEEKDAYS_SHORT.map((d, i) => (
           <Chip key={d} label={d} active={days.includes(i)} onPress={() => setDays((a) => (a.includes(i) ? a.filter((x) => x !== i) : [...a, i]))} />
         ))}
-      </View>
-      <Txt weight="bold" style={{ fontSize: 18, marginTop: 8 }}>
-        Período
-      </Txt>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      </Chips>
+      <H size={22}>Período</H>
+      <Chips>
         {PERIODS.map((p) => (
           <Chip
             key={p.key}
@@ -61,8 +56,7 @@ export default function StepRotina() {
             onPress={() => setPeriods((a) => (a.includes(p.key) ? a.filter((x) => x !== p.key) : [...a, p.key]))}
           />
         ))}
-      </View>
-      <View style={{ marginTop: 8 }}>
+      </Chips>
         <Field
           label="Sua meta atual (opcional)"
           value={goal}
@@ -71,7 +65,6 @@ export default function StepRotina() {
           placeholder="Ex.: Correr meus primeiros 10 km até março"
           hint="Aparece no seu perfil e ajuda a turma a te apoiar."
         />
-      </View>
       <ErrorText>{error}</ErrorText>
     </OnboardingFrame>
   );

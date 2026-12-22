@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Switch, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { router } from 'expo-router';
 import {
   GENERIC_RECORDS,
@@ -13,8 +13,8 @@ import {
 } from '@partiu/shared';
 import { supabase } from '../../src/lib/supabase';
 import { useAuth } from '../../src/lib/auth';
-import { Button, Chip, ErrorText, Field, Section, Txt } from '../../src/components/ui';
-import { colors } from '../../src/theme';
+import { Button, Chip, Chips, ErrorText, Field, Section, Toggle } from '../../src/components/ui';
+import { GUTTER } from '../../src/theme';
 
 const KIND_LABEL: Record<RecordKind, string> = { time: 'Tempo', distance: 'Distância', elevation: 'Altimetria', milestone: 'Conquista' };
 
@@ -99,27 +99,27 @@ export default function NovoRecorde() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 40 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 36, paddingTop: 12, paddingBottom: 40 }}>
         <Section title="Modalidade">
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -GUTTER }} contentContainerStyle={{ gap: 8, paddingHorizontal: GUTTER }}>
             {sports.map((s) => (
-              <Chip key={s.id} label={`${s.emoji} ${s.name}`} active={s.id === sportId} onPress={() => setSportId(s.id)} />
+              <Chip key={s.id} sport={s.slug} label={s.name} active={s.id === sportId} onPress={() => setSportId(s.id)} />
             ))}
           </ScrollView>
         </Section>
         <Section title="O que você quer registrar?">
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          <Chips>
             {templates.map((t) => (
               <Chip key={t.title} label={t.title} active={title === t.title && kind === t.kind} onPress={() => pickTemplate(t)} />
             ))}
             <Chip label="Conquista livre" active={kind === 'milestone'} onPress={() => pickTemplate({ title: 'Conquista', kind: 'milestone' })} />
-          </View>
+          </Chips>
           <Field label="Nome" value={title} onChangeText={setTitle} maxLength={80} placeholder={kind === 'milestone' ? 'Ex.: Terminei minha primeira prova de 21 km' : ''} />
-          <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+          <Chips>
             {(['time', 'distance', 'elevation', 'milestone'] as RecordKind[]).map((k) => (
               <Chip key={k} label={KIND_LABEL[k]} active={kind === k} onPress={() => setKind(k)} />
             ))}
-          </View>
+          </Chips>
           {kind !== 'milestone' && (
             <Field
               label={kind === 'time' ? 'Tempo (h:mm:ss ou mm:ss)' : kind === 'distance' ? 'Distância (km)' : 'Altimetria (m)'}
@@ -134,15 +134,12 @@ export default function NovoRecorde() {
           <Field label="Prova ou evento" value={eventName} onChangeText={setEventName} maxLength={120} placeholder="Ex.: Meia Maratona do Rio 2026" />
           <Field label="Data" value={date} onChangeText={setDate} keyboardType="numbers-and-punctuation" placeholder="DD/MM/AAAA" maxLength={10} />
           <Field label="Link de comprovação" value={proof} onChangeText={setProof} autoCapitalize="none" placeholder="Atividade no Strava, resultado oficial…" hint="Ajuda a turma a confiar nos recordes." />
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Txt weight="semibold">Destacar no topo do perfil</Txt>
-            <Switch value={featured} onValueChange={setFeatured} trackColor={{ true: colors.quadra, false: colors.linha }} thumbColor="#fff" />
-          </View>
+          <Toggle label="Mostrar primeiro nos recordes" value={featured} onChange={setFeatured} />
         </Section>
-        <View style={{ padding: 16, gap: 10 }}>
+        <Section>
           <ErrorText>{error}</ErrorText>
           <Button label="Salvar recorde" onPress={save} loading={busy} disabled={title.trim().length < 2} />
-        </View>
+        </Section>
       </ScrollView>
     </KeyboardAvoidingView>
   );

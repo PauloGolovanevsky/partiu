@@ -1,112 +1,240 @@
-import { Image, Pressable, StyleSheet, Text, TextInput, View, ActivityIndicator, type TextInputProps, type TextProps, type ViewStyle } from 'react-native';
-import { Link } from 'expo-router';
+import { useState, type ReactNode } from 'react';
 import {
-  LEVEL_LABELS,
+  ActivityIndicator,
+  Image,
+  Pressable,
+  Text,
+  TextInput,
+  View,
+  type ImageStyle,
+  type StyleProp,
+  type TextInputProps,
+  type TextProps,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
+import { router } from 'expo-router';
+import {
   formatDistance,
   formatMembers,
   formatRelativeDay,
   formatWeekdays,
   initials,
+  luzDe,
   type GroupSearchResult,
+  type IconName,
+  type Luz,
+  type Palette,
 } from '@partiu/shared';
-import { colors, fonts, radius } from '../theme';
+import { GUTTER, fonts, fotos, radius, useColors, useTheme } from '../theme';
+import { Icon, SportIcon } from './Icon';
 
-export function Txt({ style, weight = 'regular', muted, ...rest }: TextProps & { weight?: keyof typeof fonts; muted?: boolean }) {
-  return <Text {...rest} style={[{ fontFamily: fonts[weight], fontSize: 16, color: muted ? colors.meioFio : colors.asfalto, lineHeight: 22 }, style]} />;
+type Weight = 'regular' | 'medium' | 'semibold' | 'bold';
+
+export function Txt({ style, weight = 'regular', muted, size = 16, ...rest }: TextProps & { weight?: Weight; muted?: boolean; size?: number }) {
+  const colors = useColors();
+  return <Text {...rest} style={[{ fontFamily: fonts[weight], fontSize: size, lineHeight: Math.round(size * 1.4), color: muted ? colors.apoio : colors.texto }, style]} />;
 }
 
-export function H({ size = 28, style, light, ...rest }: TextProps & { size?: number; light?: boolean }) {
+/** Títulos: 46 (nome, abertura), 34 (tela), 28 (frase de destaque), 22 (seção). */
+export function H({ size = 28, style, ...rest }: TextProps & { size?: number }) {
+  const colors = useColors();
   return (
     <Text
       accessibilityRole="header"
       {...rest}
-      style={[{ fontFamily: fonts.display, fontSize: size, lineHeight: size * 1.05, color: light ? '#fff' : colors.asfalto }, style]}
+      style={[{ fontFamily: fonts.titulo, fontSize: size, lineHeight: Math.round(size * 1.12), letterSpacing: size * -0.022, color: colors.texto }, style]}
     />
   );
 }
 
-type BtnVariant = 'primary' | 'faixa' | 'ghost' | 'danger' | 'outline';
+/** Números de destaque: hora do treino, recordes. */
+export function Numero({ size = 44, style, ...rest }: TextProps & { size?: number }) {
+  const colors = useColors();
+  return <Text {...rest} style={[{ fontFamily: fonts.bold, fontSize: size, lineHeight: Math.round(size * 1.05), letterSpacing: size * -0.045, color: colors.texto }, style]} />;
+}
+
+type BtnVariant = 'primary' | 'outline' | 'danger';
 export function Button({
   label,
   onPress,
   variant = 'primary',
+  luz,
+  icon,
   disabled,
   loading,
   small,
+  pressed: isOn,
   style,
 }: {
   label: string;
   onPress?: () => void;
   variant?: BtnVariant;
+  /** estado confirmado: o botão assume a cor da hora do treino */
+  luz?: Luz;
+  icon?: ReactNode;
   disabled?: boolean;
   loading?: boolean;
   small?: boolean;
-  style?: ViewStyle;
+  pressed?: boolean;
+  style?: StyleProp<ViewStyle>;
 }) {
-  const bg = { primary: colors.quadra, faixa: colors.faixa, ghost: colors.papel, danger: colors.alerta, outline: 'transparent' }[variant];
-  const fg = variant === 'outline' ? colors.quadra : variant === 'ghost' || variant === 'faixa' ? colors.asfalto : '#fff';
+  const colors = useColors();
+  const bg = luz ? colors.luz[luz] : variant === 'primary' ? colors.acao : 'transparent';
+  const fg = luz ? colors.sobreLuz : variant === 'primary' ? colors.sobreAcao : variant === 'danger' ? colors.erro : colors.texto;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ disabled: !!disabled, busy: !!loading }}
+      accessibilityState={{ disabled: !!disabled, busy: !!loading, selected: isOn }}
       onPress={onPress}
       disabled={disabled || loading}
       style={({ pressed }) => [
-        s.btn,
-        small && s.btnSm,
-        { backgroundColor: bg, opacity: disabled ? 0.5 : pressed ? 0.85 : 1 },
-        variant === 'ghost' && { borderWidth: 1, borderColor: colors.linha },
-        variant === 'outline' && { borderWidth: 1.5, borderColor: colors.quadra },
+        {
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 8,
+          minHeight: small ? 44 : 54,
+          paddingHorizontal: small ? 16 : 20,
+          borderRadius: radius.controle,
+          backgroundColor: bg,
+          borderWidth: variant === 'primary' || luz ? 0 : 1,
+          borderColor: variant === 'danger' ? colors.erro : colors.contorno,
+          opacity: disabled ? 0.45 : pressed ? 0.8 : 1,
+        },
         style,
       ]}
     >
-      {loading ? <ActivityIndicator color={fg} /> : <Txt weight="semibold" style={{ color: fg, fontSize: small ? 14 : 16 }}>{label}</Txt>}
+      {loading ? (
+        <ActivityIndicator color={fg} />
+      ) : (
+        <>
+          {luz ? <Icon name="check-bold" size={small ? 14 : 18} color={fg} /> : icon}
+          <Txt weight="bold" size={small ? 15 : 17} style={{ color: fg }} numberOfLines={1}>
+            {label}
+          </Txt>
+        </>
+      )}
     </Pressable>
   );
 }
 
-export function Chip({ label, active, onPress, disabled }: { label: string; active?: boolean; onPress?: () => void; disabled?: boolean }) {
+export function IconButton({ icon, label, onPress, size = 44, outline, sobreFoto, style }: { icon: IconName; label: string; onPress?: () => void; size?: number; outline?: boolean; sobreFoto?: boolean; style?: StyleProp<ViewStyle> }) {
+  const colors = useColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => [
+        {
+          width: size,
+          height: size,
+          borderRadius: outline ? radius.controle : size / 2,
+          alignItems: 'center',
+          justifyContent: 'center',
+          borderWidth: outline ? 1 : 0,
+          borderColor: colors.contorno,
+          backgroundColor: sobreFoto ? 'rgba(13,16,20,0.55)' : 'transparent',
+          opacity: pressed ? 0.7 : 1,
+        },
+        style,
+      ]}
+    >
+      <Icon name={icon} size={outline ? 24 : 22} />
+    </Pressable>
+  );
+}
+
+/** Ação em texto. A área de toque tem 44 de altura. */
+export function TextButton({ label, onPress, muted, danger, style }: { label: string; onPress?: () => void; muted?: boolean; danger?: boolean; style?: StyleProp<ViewStyle> }) {
+  const colors = useColors();
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [{ minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.6 : 1 }, style]}>
+      <Txt weight="semibold" size={15} style={{ color: danger ? colors.erro : muted ? colors.apoio : colors.texto }}>
+        {label}
+      </Txt>
+    </Pressable>
+  );
+}
+
+export function Chip({ label, sport, active, onPress, disabled }: { label: string; sport?: string; active?: boolean; onPress?: () => void; disabled?: boolean }) {
+  const colors = useColors();
+  const fg = active ? colors.sobreAcao : colors.texto;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected: !!active, disabled: !!disabled }}
       onPress={onPress}
       disabled={disabled}
-      style={[s.chip, active && { backgroundColor: colors.asfalto, borderColor: colors.asfalto }, disabled && { opacity: 0.5 }]}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        minHeight: 44,
+        paddingHorizontal: 14,
+        borderRadius: radius.controle,
+        borderWidth: 1,
+        borderColor: active ? colors.acao : colors.contorno,
+        backgroundColor: active ? colors.acao : 'transparent',
+        opacity: disabled ? 0.45 : 1,
+      }}
     >
-      <Txt weight="medium" style={{ fontSize: 14, color: active ? '#fff' : colors.asfalto }}>
+      {sport ? <SportIcon slug={sport} size={20} color={fg} /> : null}
+      <Txt weight="semibold" size={15} style={{ color: fg }}>
         {label}
       </Txt>
     </Pressable>
   );
 }
 
-export function Tag({ label, tone }: { label: string; tone?: 'green' | 'yellow' }) {
-  const bg = tone === 'green' ? colors.quadraClaro : tone === 'yellow' ? '#fbeab0' : colors.concreto;
-  const fg = tone === 'green' ? colors.quadra : tone === 'yellow' ? colors.asfalto : colors.meioFio;
+export const Chips = ({ children }: { children: ReactNode }) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{children}</View>;
+
+/** Estilo dos campos de texto. */
+export const inputStyle = (colors: Palette): TextStyle => ({
+  backgroundColor: colors.superficie,
+  borderRadius: radius.controle,
+  borderWidth: 1,
+  borderColor: colors.superficie,
+  minHeight: 52,
+  paddingHorizontal: 16,
+  paddingVertical: 12,
+  fontFamily: fonts.regular,
+  fontSize: 17,
+  color: colors.texto,
+});
+
+export function Input({ style, onFocus, onBlur, ...props }: TextInputProps) {
+  const { colors, modo } = useTheme();
+  const [focus, setFocus] = useState(false);
   return (
-    <View style={[s.tag, { backgroundColor: bg }]}>
-      <Txt weight="semibold" style={{ fontSize: 12, color: fg, lineHeight: 16 }}>
-        {label}
-      </Txt>
-    </View>
+    <TextInput
+      placeholderTextColor={colors.apoio}
+      selectionColor={colors.luz.noite}
+      keyboardAppearance={modo === 'escuro' ? 'dark' : 'light'}
+      {...props}
+      onFocus={(e) => {
+        setFocus(true);
+        onFocus?.(e);
+      }}
+      onBlur={(e) => {
+        setFocus(false);
+        onBlur?.(e);
+      }}
+      style={[inputStyle(colors), props.multiline && { minHeight: 104, textAlignVertical: 'top' }, focus && { borderColor: colors.texto }, { outlineWidth: 0 } as TextStyle, style]}
+    />
   );
 }
 
 export function Field({ label, hint, ...props }: TextInputProps & { label: string; hint?: string }) {
   return (
-    <View style={{ gap: 6 }}>
-      <Txt weight="semibold" style={{ fontSize: 15 }}>
+    <View style={{ gap: 8 }}>
+      <Txt weight="semibold" size={15}>
         {label}
       </Txt>
-      <TextInput
-        accessibilityLabel={label}
-        placeholderTextColor="#8a948f"
-        {...props}
-        style={[s.input, props.multiline && { minHeight: 96, textAlignVertical: 'top' }, props.style]}
-      />
+      <Input accessibilityLabel={label} {...props} />
       {hint ? (
-        <Txt muted style={{ fontSize: 13 }}>
+        <Txt muted size={14}>
           {hint}
         </Txt>
       ) : null}
@@ -114,99 +242,137 @@ export function Field({ label, hint, ...props }: TextInputProps & { label: strin
   );
 }
 
-export function Card({ children, style }: { children: React.ReactNode; style?: ViewStyle }) {
-  return <View style={[s.card, style]}>{children}</View>;
+export function Toggle({ label, hint, value, onChange }: { label: string; hint?: string; value: boolean; onChange: (v: boolean) => void }) {
+  const colors = useColors();
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityHint={hint}
+      accessibilityState={{ checked: value }}
+      onPress={() => onChange(!value)}
+      style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 16, minHeight: 44 }}
+    >
+      <View style={{ flex: 1, gap: 2 }}>
+        <Txt weight="semibold">{label}</Txt>
+        {hint ? (
+          <Txt muted size={14}>
+            {hint}
+          </Txt>
+        ) : null}
+      </View>
+      <View
+        style={{
+          width: 50,
+          height: 30,
+          borderRadius: 15,
+          borderWidth: 2,
+          borderColor: value ? colors.acao : colors.contorno,
+          backgroundColor: value ? colors.acao : 'transparent',
+          padding: 3,
+          alignItems: value ? 'flex-end' : 'flex-start',
+        }}
+      >
+        <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: value ? colors.sobreAcao : colors.apoio }} />
+      </View>
+    </Pressable>
+  );
 }
 
+/** Lista curta de características, em texto corrido. */
+export const Detalhes = ({ items, size = 15 }: { items: (string | false | null | undefined)[]; size?: number }) => {
+  const list = items.filter(Boolean);
+  return list.length ? (
+    <Txt muted size={size}>
+      {list.join(', ')}
+    </Txt>
+  ) : null;
+};
+
 export function ErrorText({ children }: { children?: string }) {
+  const colors = useColors();
   if (!children) return null;
   return (
-    <View accessibilityRole="alert" style={s.error}>
-      <Txt weight="medium" style={{ color: colors.alerta, fontSize: 14 }}>
-        {children}
-      </Txt>
-    </View>
+    <Txt accessibilityRole="alert" weight="semibold" size={15} style={{ color: colors.erro }}>
+      {children}
+    </Txt>
   );
 }
 
 export function Notice({ children }: { children?: string }) {
+  const colors = useColors();
   if (!children) return null;
   return (
-    <View style={[s.error, { backgroundColor: colors.quadraClaro }]}>
-      <Txt weight="medium" style={{ color: colors.quadra, fontSize: 14 }}>
-        {children}
-      </Txt>
+    <View style={{ backgroundColor: colors.superficie, borderRadius: radius.controle, padding: 16 }}>
+      <Txt size={15}>{children}</Txt>
     </View>
   );
 }
 
-export function Avatar({ name, url, size = 36 }: { name: string; url?: string | null; size?: number }) {
-  if (url) return <Image source={{ uri: url }} style={{ width: size, height: size, borderRadius: size / 2 }} />;
+export function Avatar({ name, url, size = 36, ring }: { name: string; url?: string | null; size?: number; ring?: string }) {
+  const colors = useColors();
+  const box: ViewStyle = { width: size, height: size, borderRadius: size / 2, ...(ring ? { borderWidth: 2, borderColor: ring } : null) };
+  if (url) return <Image source={{ uri: url }} style={box as ImageStyle} />;
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.quadraClaro, alignItems: 'center', justifyContent: 'center' }}>
-      <Txt weight="semibold" style={{ color: colors.quadra, fontSize: size * 0.38, lineHeight: size * 0.5 }}>
-        {initials(name)}
-      </Txt>
+    <View style={[box, { backgroundColor: colors.apoio, alignItems: 'center', justifyContent: 'center' }]}>
+      <Text style={{ fontFamily: fonts.bold, color: colors.fundo, fontSize: size * 0.36 }}>{initials(name)}</Text>
     </View>
   );
 }
 
+/** Capa do grupo ou, na falta dela, a foto da luz em que ele treina. */
+export function Foto({ url, luz, style }: { url?: string | null; luz: Luz; style?: StyleProp<ImageStyle> }) {
+  return <Image source={url ? { uri: url } : fotos[luz]} style={style} resizeMode="cover" accessibilityIgnoresInvertColors />;
+}
+
+export function MarcaLuz({ luz }: { luz: Luz }) {
+  const colors = useColors();
+  return <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: colors.luz[luz] }} />;
+}
+
+/** Linha de grupo: foto, nome, quando e onde. */
 export function GroupCard({ g }: { g: GroupSearchResult }) {
+  const colors = useColors();
+  const luz = g.next_event_at ? luzDe(g.next_event_at) : 'dia';
+  const quando = g.next_event_at ? formatRelativeDay(g.next_event_at) : g.weekdays?.length ? formatWeekdays(g.weekdays) : 'Sem horário fixo';
   return (
-    <Link href={`/g/${g.slug}`} asChild>
-      <Pressable accessibilityRole="link" style={({ pressed }) => [s.card, { gap: 10, opacity: pressed ? 0.9 : 1 }]}>
-        <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
-          <View style={s.emoji}>
-            <Text style={{ fontSize: 24 }}>{g.sport_emoji}</Text>
+      <Pressable accessibilityRole="link" onPress={() => router.push(`/g/${g.slug}`)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 16, opacity: pressed ? 0.7 : 1 })}>
+        <Foto url={g.cover_url} luz={luz} style={{ width: 96, height: 96, borderRadius: radius.foto }} />
+        <View style={{ flex: 1, gap: 5 }}>
+          <Txt weight="bold" size={18} style={{ lineHeight: 22 }} numberOfLines={2}>
+            {g.name}
+          </Txt>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            {g.next_event_at ? <MarcaLuz luz={luz} /> : null}
+            <Txt size={15} numberOfLines={1} style={{ flexShrink: 1 }}>
+              {quando}
+            </Txt>
           </View>
-          <View style={{ flex: 1 }}>
-            <H size={24}>{g.name}</H>
-            <Txt muted style={{ fontSize: 14 }}>
-              {g.sport_name} em {g.neighborhood ? `${g.neighborhood}, ` : ''}
-              {g.city}
-              {g.distance_km != null ? ` (${formatDistance(g.distance_km)})` : ''}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <SportIcon slug={g.sport_slug} size={18} color={colors.apoio} />
+            <Txt muted size={14} style={{ flexShrink: 1, lineHeight: 18 }}>
+              {[g.neighborhood || g.city, formatDistance(g.distance_km), g.is_claimed ? formatMembers(g.member_count) : null].filter(Boolean).join(', ')}
             </Txt>
           </View>
         </View>
-        {g.description ? (
-          <Txt numberOfLines={2} style={{ fontSize: 15 }}>
-            {g.description}
-          </Txt>
-        ) : null}
-        <View style={s.tags}>
-          <Tag label={LEVEL_LABELS[g.level]} />
-          {g.beginner_friendly && <Tag label="Aceita iniciantes" />}
-          {g.women_only && <Tag label="Só mulheres" />}
-          {!g.is_free && <Tag label="Pago" />}
-          {g.verified && <Tag label="Verificado" tone="green" />}
-        </View>
-        <View style={s.cardFoot}>
-          <Txt weight="semibold" style={{ fontSize: 14 }}>
-            {g.next_event_at ? `Próximo: ${formatRelativeDay(g.next_event_at)}` : g.weekdays?.length ? formatWeekdays(g.weekdays) : 'Sem agenda fixa'}
-          </Txt>
-          <Txt muted style={{ fontSize: 13 }}>
-            {g.is_claimed ? formatMembers(g.member_count) : 'Sem organizador'}
-          </Txt>
-        </View>
       </Pressable>
-    </Link>
   );
 }
 
-/** Seção de largura total, como os blocos do perfil no Strava. */
-export function Section({ title, action, onAction, children, style }: { title?: string; action?: string; onAction?: () => void; children: React.ReactNode; style?: ViewStyle }) {
+/** Bloco de conteúdo direto sobre o fundo, sem caixa. */
+export function Section({ title, action, onAction, children, style }: { title?: string; action?: string; onAction?: () => void; children?: ReactNode; style?: StyleProp<ViewStyle> }) {
   return (
-    <View style={[{ backgroundColor: colors.papel, paddingHorizontal: 16, paddingVertical: 16, gap: 12 }, style]}>
+    <View style={[{ paddingHorizontal: GUTTER, gap: 14 }, style]}>
       {(title || action) && (
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
-          {title ? <H size={22}>{title}</H> : <View />}
-          {action ? (
-            <Pressable accessibilityRole="button" onPress={onAction} hitSlop={10}>
-              <Txt weight="semibold" style={{ color: colors.quadra, fontSize: 15 }}>
-                {action}
-              </Txt>
-            </Pressable>
-          ) : null}
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16, minHeight: 44 }}>
+          {title ? (
+            <H size={22} style={{ flexShrink: 1 }}>
+              {title}
+            </H>
+          ) : (
+            <View />
+          )}
+          {action && onAction ? <TextButton label={action} onPress={onAction} muted /> : action ? <Txt muted size={15}>{action}</Txt> : null}
         </View>
       )}
       {children}
@@ -214,49 +380,28 @@ export function Section({ title, action, onAction, children, style }: { title?: 
   );
 }
 
-/** Número grande de desempenho com rótulo pequeno. */
-export function Stat({ value, label, accent }: { value: string | number; label: string; accent?: boolean }) {
+/** Estado vazio: diz o que falta e oferece o próximo passo. */
+export function Vazio({ title, text, children }: { title: string; text?: string; children?: ReactNode }) {
   return (
-    <View style={{ flex: 1, gap: 2 }}>
-      <Text style={{ fontFamily: fonts.displayHeavy, fontSize: 30, lineHeight: 32, color: accent ? colors.quadra : colors.asfalto }}>{value}</Text>
-      <Txt muted style={{ fontSize: 13, lineHeight: 16 }}>
-        {label}
-      </Txt>
+    <View style={{ gap: 12, paddingVertical: 8 }}>
+      <H size={28}>{title}</H>
+      {text ? <Txt muted size={17}>{text}</Txt> : null}
+      {children ? <View style={{ gap: 10, marginTop: 8 }}>{children}</View> : null}
     </View>
   );
 }
 
-export function ProgressBar({ value, color = colors.quadra }: { value: number; color?: string }) {
+export function ProgressBar({ value }: { value: number }) {
+  const colors = useColors();
   return (
-    <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: value }} style={{ height: 6, borderRadius: 3, backgroundColor: colors.linha, overflow: 'hidden' }}>
-      <View style={{ width: `${Math.max(0, Math.min(100, value))}%`, height: '100%', backgroundColor: color }} />
+    <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: value }} style={{ height: 4, borderRadius: 2, backgroundColor: colors.linha, overflow: 'hidden' }}>
+      <View style={{ width: `${Math.max(0, Math.min(100, value))}%`, height: '100%', backgroundColor: colors.texto }} />
     </View>
   );
 }
 
-export function Divider() {
-  return <View style={{ height: 8, backgroundColor: colors.concreto }} />;
-}
-
-export const s = StyleSheet.create({
-  btn: { borderRadius: radius.sm, paddingVertical: 13, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center', minHeight: 48 },
-  btnSm: { paddingVertical: 8, paddingHorizontal: 14, minHeight: 36 },
-  chip: { borderRadius: radius.pill, borderWidth: 1, borderColor: colors.linha, backgroundColor: colors.papel, paddingVertical: 6, paddingHorizontal: 14 },
-  tag: { borderRadius: 6, paddingVertical: 2, paddingHorizontal: 8 },
-  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  input: {
-    borderWidth: 1.5,
-    borderColor: colors.linha,
-    backgroundColor: colors.papel,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontFamily: fonts.regular,
-    fontSize: 16,
-    color: colors.asfalto,
-  },
-  card: { backgroundColor: colors.papel, borderRadius: radius.md, borderWidth: 1, borderColor: colors.linha, padding: 16 },
-  error: { backgroundColor: '#fdecea', borderRadius: 10, padding: 10 },
-  emoji: { width: 48, height: 48, borderRadius: 12, backgroundColor: colors.concreto, alignItems: 'center', justifyContent: 'center' },
-  cardFoot: { flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: colors.linha, paddingTop: 10, gap: 8, flexWrap: 'wrap' },
-});
+export const Carregando = () => (
+  <Txt muted style={{ padding: GUTTER }}>
+    Carregando…
+  </Txt>
+);

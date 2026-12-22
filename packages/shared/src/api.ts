@@ -11,6 +11,7 @@ import {
   type ScheduleInput,
   whatsappSchema,
 } from './validation';
+import { hourOf } from './format';
 
 export type DB = SupabaseClient<Database>;
 export type Sport = Tables<'sports'>;
@@ -25,7 +26,7 @@ export type RsvpStatus = Enums<'rsvp_status'>;
 export type GroupWithSport = Group & { sport: Sport | null; owner: Pick<Profile, 'id' | 'full_name' | 'avatar_url'> | null };
 export type MemberWithProfile = Tables<'group_members'> & { profile: Pick<Profile, 'id' | 'full_name' | 'avatar_url' | 'city' | 'username'> | null };
 export type MessageWithAuthor = Message & { author: Pick<Profile, 'id' | 'full_name' | 'avatar_url' | 'username'> | null };
-export type EventWithGroup = GroupEvent & { group: Pick<Group, 'id' | 'name' | 'slug'> & { sport: Pick<Sport, 'emoji' | 'name'> | null } | null };
+export type EventWithGroup = GroupEvent & { group: Pick<Group, 'id' | 'name' | 'slug'> & { sport: Pick<Sport, 'slug' | 'name'> | null } | null };
 
 export interface SearchFilters {
   lat?: number | null;
@@ -119,13 +120,13 @@ export async function deleteGroup(sb: DB, groupId: string): Promise<void> {
 export async function getMyGroups(sb: DB, userId: string) {
   const res = await sb
     .from('group_members')
-    .select('role, status, group:groups(id, slug, name, city, neighborhood, member_count, cover_url, sport:sports(emoji, name))')
+    .select('role, status, group:groups(id, slug, name, city, neighborhood, member_count, cover_url, sport:sports(slug, name))')
     .eq('user_id', userId)
     .order('joined_at', { ascending: false });
   return unwrap(res) as unknown as {
     role: Enums<'member_role'>;
     status: Enums<'member_status'>;
-    group: (Pick<Group, 'id' | 'slug' | 'name' | 'city' | 'neighborhood' | 'member_count' | 'cover_url'> & { sport: Pick<Sport, 'emoji' | 'name'> | null }) | null;
+    group: (Pick<Group, 'id' | 'slug' | 'name' | 'city' | 'neighborhood' | 'member_count' | 'cover_url'> & { sport: Pick<Sport, 'slug' | 'name'> | null }) | null;
   }[];
 }
 
@@ -202,7 +203,7 @@ export async function getUpcomingEvents(sb: DB, groupId: string, limit = 10): Pr
 export async function getEvent(sb: DB, eventId: string): Promise<EventWithGroup | null> {
   const res = await sb
     .from('events')
-    .select('*, group:groups(id, name, slug, sport:sports(emoji, name))')
+    .select('*, group:groups(id, name, slug, sport:sports(slug, name))')
     .eq('id', eventId)
     .maybeSingle();
   return unwrap(res) as unknown as EventWithGroup | null;
@@ -278,7 +279,7 @@ export async function checkIn(sb: DB, eventId: string, userId: string, present: 
 export async function getMyUpcomingEvents(sb: DB, userId: string, limit = 20) {
   const res = await sb
     .from('event_attendees')
-    .select('status, event:events!inner(*, group:groups(id, name, slug, sport:sports(emoji, name)))')
+    .select('status, event:events!inner(*, group:groups(id, name, slug, sport:sports(slug, name)))')
     .eq('user_id', userId)
     .in('status', ['going', 'maybe'])
     .gte('event.starts_at', new Date(Date.now() - 2 * 3600_000).toISOString())
@@ -369,7 +370,7 @@ export async function getHomeFeed(sb: DB, userId: string, days = 7) {
   const events = unwrap(
     await sb
       .from('events')
-      .select('*, group:groups(id, name, slug, sport:sports(emoji, name))')
+      .select('*, group:groups(id, name, slug, sport:sports(slug, name))')
       .in('group_id', ids)
       .eq('cancelled', false)
       .gte('starts_at', new Date(now.getTime() - 3600_000).toISOString())
@@ -397,4 +398,18 @@ export async function getWeekActivity(sb: DB, userId: string): Promise<number[]>
     .lt('event.starts_at', end.toISOString());
   const rows = (res.data ?? []) as unknown as { event: { starts_at: string; cancelled: boolean } }[];
   return [...new Set(rows.filter((r) => !r.event.cancelled).map((r) => new Date(r.event.starts_at).getDay()))];
+}
+
+/** Horas (decimais) dos treinos que a pessoa já fez com grupos, para o gráfico do perfil. */
+export async function getTrainingHours(sb: DB, userId: string): Promise<number[]> {
+  const res = await sb
+    .from('event_attendees')
+    .select('event:events!inner(starts_at, cancelled)')
+    .eq('user_id', userId)
+    .eq('status', 'going')
+    .eq('event.cancelled', false)
+    .lte('event.starts_at', new Date().toISOString())
+    .limit(1000);
+  const rows = unwrap(res) as unknown as { event: { starts_at: string } }[];
+  return rows.map((r) => hourOf(r.event.starts_at));
 }

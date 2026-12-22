@@ -1,20 +1,21 @@
 import { useCallback, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { RefreshControl, ScrollView } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getAthleteProfile, type AthleteProfile } from '@partiu/shared';
 import { supabase } from '../../src/lib/supabase';
-import { Alert } from '../../src/lib/alert';
 import { useAuth } from '../../src/lib/auth';
 import { AthleteProfileView } from '../../src/components/AthleteProfileView';
-import { Button, H, Section, Txt } from '../../src/components/ui';
-import { colors } from '../../src/theme';
+import { Button, Carregando, Vazio } from '../../src/components/ui';
+import { GUTTER, useBarraClara, useColors } from '../../src/theme';
 
-/** Aba "Você": o próprio perfil + atalhos de conta. */
+/** Aba "Você": o próprio perfil. Conta, tema e sair ficam em Ajustes. */
 export default function Voce() {
+  const colors = useColors();
   const { user, profile, refreshProfile } = useAuth();
   const [data, setData] = useState<AthleteProfile | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  useBarraClara(!!user && !!data);
 
   const load = useCallback(async () => {
     if (!profile) return;
@@ -29,67 +30,41 @@ export default function Voce() {
 
   if (!user)
     return (
-      <SafeAreaView style={{ flex: 1, padding: 24, gap: 12, justifyContent: 'center', backgroundColor: colors.papel }}>
-        <H size={36}>Seu perfil de atleta</H>
-        <Txt muted>Mostre seus esportes, recordes e fotos para a turma.</Txt>
-        <Button label="Criar conta grátis" onPress={() => router.push('/cadastro')} />
-        <Button label="Entrar" variant="outline" onPress={() => router.push('/entrar')} />
+      <SafeAreaView style={{ flex: 1, padding: GUTTER, justifyContent: 'center', backgroundColor: colors.fundo }}>
+        <Vazio title="Seu perfil de atleta" text="Mostre seus esportes, recordes e fotos para a turma.">
+          <Button label="Criar conta ou entrar" onPress={() => router.push('/cadastro')} />
+          <Button label="Mudar o tema do app" variant="outline" onPress={() => router.push('/ajustes')} />
+        </Vazio>
       </SafeAreaView>
     );
 
+  async function reload() {
+    await refreshProfile();
+    await load();
+  }
+
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.papel }} edges={['top']}>
-      <ScrollView
-        style={{ backgroundColor: colors.concreto }}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={async () => {
-              setRefreshing(true);
-              await refreshProfile();
-              await load();
-              setRefreshing(false);
-            }}
-          />
-        }
-      >
-        {data ? (
-          <AthleteProfileView
-            data={data}
-            isMe
-            onChanged={async () => {
-              await refreshProfile();
-              await load();
-            }}
-          />
-        ) : (
-          <Txt muted style={{ padding: 24 }}>
-            Carregando…
-          </Txt>
-        )}
-        <Section title="Conta">
-          <Pressable onPress={() => router.push('/agenda')} style={{ paddingVertical: 6 }}>
-            <Txt weight="semibold">Minha agenda</Txt>
-          </Pressable>
-          <Pressable onPress={() => router.push('/perfil/editar')} style={{ paddingVertical: 6 }}>
-            <Txt weight="semibold">Privacidade do perfil</Txt>
-          </Pressable>
-          <Pressable
-            onPress={() =>
-              Alert.alert('Sair da conta?', undefined, [
-                { text: 'Cancelar', style: 'cancel' },
-                { text: 'Sair', style: 'destructive', onPress: () => supabase.auth.signOut() },
-              ])
-            }
-            style={{ paddingVertical: 6 }}
-          >
-            <Txt weight="semibold" style={{ color: colors.alerta }}>
-              Sair
-            </Txt>
-          </Pressable>
-        </Section>
-        <View style={{ height: 24 }} />
-      </ScrollView>
-    </SafeAreaView>
+    <ScrollView
+      style={{ flex: 1, backgroundColor: colors.fundo }}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          tintColor={colors.apoio}
+          onRefresh={async () => {
+            setRefreshing(true);
+            await reload();
+            setRefreshing(false);
+          }}
+        />
+      }
+    >
+      {data ? (
+        <AthleteProfileView data={data} isMe onChanged={reload} />
+      ) : (
+        <SafeAreaView>
+          <Carregando />
+        </SafeAreaView>
+      )}
+    </ScrollView>
   );
 }

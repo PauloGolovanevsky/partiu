@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import {
   LEVEL_LABELS,
@@ -20,14 +20,16 @@ import {
 import { supabase } from '../../src/lib/supabase';
 import { useAuth } from '../../src/lib/auth';
 import { pickAndUpload } from '../../src/lib/media';
-import { Avatar, Button, Chip, Divider, ErrorText, Field, Section, Txt } from '../../src/components/ui';
-import { colors, radius } from '../../src/theme';
+import { SportIcon } from '../../src/components/Icon';
+import { Avatar, Button, Carregando, Chip, Chips, ErrorText, Field, Section, TextButton, Toggle, Txt } from '../../src/components/ui';
+import { radius, useColors } from '../../src/theme';
 
 type Period = 'manha' | 'tarde' | 'noite';
 const LEVELS = ['iniciante', 'intermediario', 'avancado'] as const;
 
 /** Edição completa do perfil, organizada em seções curtas. */
 export default function EditarPerfil() {
+  const colors = useColors();
   const { user, profile, refreshProfile } = useAuth();
   const [f, setF] = useState<FullProfileInput | null>(null);
   const [sports, setSports] = useState<Sport[]>([]);
@@ -68,7 +70,7 @@ export default function EditarPerfil() {
       .then(({ data }) => setPrompts(data ?? []));
   }, [profile, user]);
 
-  if (!f || !user) return <Txt muted style={{ padding: 24 }}>Carregando…</Txt>;
+  if (!f || !user) return <Carregando />;
 
   const set = <K extends keyof FullProfileInput>(k: K, v: FullProfileInput[K]) => setF((p) => (p ? { ...p, [k]: v } : p));
 
@@ -104,30 +106,29 @@ export default function EditarPerfil() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 40 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 40, paddingTop: 12, paddingBottom: 40 }}>
         <Section title="Fotos">
           <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center' }}>
             <Pressable onPress={() => upload('avatars')} style={{ alignItems: 'center', gap: 6 }}>
               <Avatar name={f.full_name} url={f.avatar_url} size={80} />
-              <Txt weight="semibold" style={{ color: colors.quadra, fontSize: 14 }}>
+              <Txt weight="semibold" size={14}>
                 Perfil
               </Txt>
             </Pressable>
             <Pressable onPress={() => upload('covers')} style={{ flex: 1, gap: 6 }}>
-              <View style={{ height: 80, borderRadius: radius.md, backgroundColor: colors.concreto, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ height: 80, borderRadius: radius.foto, backgroundColor: colors.superficie, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
                 {f.cover_url ? (
                   <Image source={{ uri: f.cover_url }} style={{ width: '100%', height: '100%' }} />
                 ) : (
                   <Txt muted>Sem capa</Txt>
                 )}
               </View>
-              <Txt weight="semibold" style={{ color: colors.quadra, fontSize: 14, textAlign: 'center' }}>
+              <Txt weight="semibold" size={14} style={{ textAlign: 'center' }}>
                 Capa
               </Txt>
             </Pressable>
           </View>
         </Section>
-        <Divider />
 
         <Section title="Quem é você">
           <Field label="Nome" value={f.full_name} onChangeText={(v) => set('full_name', v)} />
@@ -144,48 +145,50 @@ export default function EditarPerfil() {
           </View>
           <Field label="Meta atual" value={f.current_goal ?? ''} onChangeText={(v) => set('current_goal', v)} maxLength={140} placeholder="Ex.: Pedalar 100 km num dia até julho" />
         </Section>
-        <Divider />
 
         <Section title="Esportes" action={`${picks.length} escolhido${picks.length === 1 ? '' : 's'}`}>
-          <Txt muted style={{ fontSize: 14 }}>
+          <Txt muted size={15}>
             O primeiro da lista é o principal. Toque para adicionar ou remover.
           </Txt>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          <Chips>
             {sports.map((s) => {
               const on = picks.some((p) => p.sport_id === s.id);
               return (
                 <Chip
                   key={s.id}
-                  label={`${s.emoji} ${s.name}`}
+                  sport={s.slug}
+                  label={s.name}
                   active={on}
                   onPress={() => setPicks((p) => (on ? p.filter((x) => x.sport_id !== s.id) : [...p, { sport_id: s.id, level: 'iniciante' }]))}
                 />
               );
             })}
-          </View>
+          </Chips>
           {picks.map((pk, idx) => {
             const sp = sports.find((s) => s.id === pk.sport_id);
             if (!sp) return null;
             return (
-              <View key={pk.sport_id} style={{ gap: 8, borderTopWidth: 1, borderTopColor: colors.linha, paddingTop: 10 }}>
+              <View key={pk.sport_id} style={{ gap: 12, paddingTop: 12 }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <Txt weight="bold">
-                    {sp.emoji} {sp.name}
-                    {idx === 0 ? '  · principal' : ''}
-                  </Txt>
-                  {idx > 0 && (
-                    <Pressable onPress={() => setPicks((p) => [pk, ...p.filter((x) => x.sport_id !== pk.sport_id)])}>
-                      <Txt weight="semibold" style={{ color: colors.quadra, fontSize: 14 }}>
-                        Tornar principal
-                      </Txt>
-                    </Pressable>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minHeight: 44 }}>
+                    <SportIcon slug={sp.slug} />
+                    <Txt weight="bold" size={17} style={{ flexShrink: 1 }}>
+                      {sp.name}
+                    </Txt>
+                  </View>
+                  {idx > 0 ? (
+                    <TextButton label="Tornar principal" muted onPress={() => setPicks((p) => [pk, ...p.filter((x) => x.sport_id !== pk.sport_id)])} />
+                  ) : (
+                    <Txt muted size={14}>
+                      principal
+                    </Txt>
                   )}
                 </View>
-                <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+                <Chips>
                   {LEVELS.map((l) => (
                     <Chip key={l} label={LEVEL_LABELS[l]} active={pk.level === l} onPress={() => setPicks((p) => p.map((x) => (x.sport_id === pk.sport_id ? { ...x, level: l } : x)))} />
                   ))}
-                </View>
+                </Chips>
                 <Field
                   label="Pratica desde (ano)"
                   value={pk.since_year ? String(pk.since_year) : ''}
@@ -201,10 +204,9 @@ export default function EditarPerfil() {
             );
           })}
         </Section>
-        <Divider />
 
         <Section title="Rotina de treino">
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          <Chips>
             {WEEKDAYS_SHORT.map((d, i) => (
               <Chip
                 key={d}
@@ -213,33 +215,28 @@ export default function EditarPerfil() {
                 onPress={() => set('preferred_days', (f.preferred_days ?? []).includes(i) ? f.preferred_days!.filter((x) => x !== i) : [...(f.preferred_days ?? []), i].sort())}
               />
             ))}
-          </View>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          </Chips>
+          <Chips>
             {PERIODS.map((p) => {
               const cur = (f.preferred_periods ?? []) as Period[];
               return (
                 <Chip key={p.key} label={p.label} active={cur.includes(p.key)} onPress={() => set('preferred_periods', cur.includes(p.key) ? cur.filter((x) => x !== p.key) : [...cur, p.key])} />
               );
             })}
-          </View>
+          </Chips>
         </Section>
-        <Divider />
 
         <Section title="Perguntas" action={`${prompts.length} de 3`}>
-          <Txt muted style={{ fontSize: 14 }}>
+          <Txt muted size={15}>
             Respostas curtas e específicas puxam mais conversa no grupo.
           </Txt>
           {prompts.map((q, i) => (
             <View key={q.prompt_key} style={{ gap: 6 }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <Txt weight="bold" style={{ flex: 1 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+                <Txt weight="bold" size={17} style={{ flex: 1 }}>
                   {PROFILE_PROMPTS.find((x) => x.key === q.prompt_key)?.label}
                 </Txt>
-                <Pressable onPress={() => setPrompts((p) => p.filter((_, j) => j !== i))}>
-                  <Txt weight="semibold" style={{ color: colors.alerta, fontSize: 14 }}>
-                    Remover
-                  </Txt>
-                </Pressable>
+                <TextButton label="Remover" danger onPress={() => setPrompts((p) => p.filter((_, j) => j !== i))} />
               </View>
               <Field
                 label="Sua resposta"
@@ -254,43 +251,33 @@ export default function EditarPerfil() {
           {prompts.length < 3 && (
             <View style={{ gap: 6 }}>
               <Txt weight="semibold">Escolha uma pergunta</Txt>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              <Chips>
                 {PROFILE_PROMPTS.filter((x) => !usedPrompts.has(x.key)).map((x) => (
                   <Chip key={x.key} label={x.label} onPress={() => setPrompts((p) => [...p, { prompt_key: x.key, answer: '' }])} />
                 ))}
-              </View>
+              </Chips>
             </View>
           )}
         </Section>
-        <Divider />
 
         <Section title="Redes">
           <Field label="Instagram" value={f.instagram ?? ''} onChangeText={(v) => set('instagram', v)} autoCapitalize="none" placeholder="@seuperfil" />
           <Field label="Perfil no Strava" value={f.strava_url ?? ''} onChangeText={(v) => set('strava_url', v)} autoCapitalize="none" placeholder="https://www.strava.com/athletes/…" />
         </Section>
-        <Divider />
 
         <Section title="Privacidade">
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-            <View style={{ flex: 1 }}>
-              <Txt weight="semibold">Perfil completo só para minha turma</Txt>
-              <Txt muted style={{ fontSize: 13 }}>
-                Recordes, fotos e estatísticas ficam visíveis só para quem está nos mesmos grupos. Nome, foto e cidade continuam públicos.
-              </Txt>
-            </View>
-            <Switch
-              value={f.visibility === 'groups'}
-              onValueChange={(v) => set('visibility', v ? 'groups' : 'public')}
-              trackColor={{ true: colors.quadra, false: colors.linha }}
-              thumbColor="#fff"
-            />
-          </View>
+          <Toggle
+            label="Perfil completo só para minha turma"
+            hint="Recordes, fotos e números aparecem só para quem está nos mesmos grupos. Nome, foto e cidade continuam públicos."
+            value={f.visibility === 'groups'}
+            onChange={(v) => set('visibility', v ? 'groups' : 'public')}
+          />
         </Section>
 
-        <View style={{ padding: 16, gap: 10 }}>
+        <Section>
           <ErrorText>{error}</ErrorText>
           <Button label="Salvar perfil" onPress={save} loading={busy} />
-        </View>
+        </Section>
       </ScrollView>
     </KeyboardAvoidingView>
   );

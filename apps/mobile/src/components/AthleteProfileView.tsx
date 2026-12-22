@@ -1,16 +1,18 @@
 import { useState } from 'react';
-import { Image, Linking, Modal, Pressable, Share, Text, useWindowDimensions, View } from 'react-native';
-import { Link, router } from 'expo-router';
+import { Image, Linking, Modal, Pressable, Share, View, useWindowDimensions } from 'react-native';
+import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   LEVEL_LABELS,
   PERIODS,
-  WEEKDAYS_SHORT,
+  WEEKDAYS,
   addPhoto,
   computeBadges,
   deletePhoto,
   deleteRecord,
   formatRecordValue,
+  luzDaHora,
   normalizeInstagram,
   paceFor,
   profileCompleteness,
@@ -20,25 +22,34 @@ import {
 import { supabase } from '../lib/supabase';
 import { Alert } from '../lib/alert';
 import { pickAndUpload } from '../lib/media';
-import { Avatar, Button, Chip, Divider, H, ProgressBar, Section, Stat, Tag, Txt } from './ui';
-import { colors, fonts, radius } from '../theme';
+import { GUTTER, SobreFoto, fotos, useColors } from '../theme';
+import { GraficoHoras, horaPreferida } from './Graficos';
+import { Icon, SportIcon } from './Icon';
+import { Button, H, IconButton, Numero, ProgressBar, Section, TextButton, Txt } from './ui';
 
 const SITE = 'https://partiu.app';
-const monthYear = new Intl.DateTimeFormat('pt-BR', { month: 'short', year: 'numeric' });
+const monthYear = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' });
+const lista = typeof Intl.ListFormat === 'function' ? new Intl.ListFormat('pt-BR') : null;
+const juntar = (xs: string[]) => (lista ? lista.format(xs) : xs.join(', '));
 
-/**
- * Perfil do atleta. Estrutura inspirada em Strava (capa, números grandes, troféus, recordes),
- * Instagram (galeria em grade) e Hinge (perguntas que abrem conversa).
- */
-export function AthleteProfileView({ data, isMe, onChanged }: { data: AthleteProfile; isMe: boolean; onChanged: () => void }) {
-  const { width } = useWindowDimensions();
-  const { profile: p, stats, sports, prompts, records, photos, groups } = data;
+type Props = { data: AthleteProfile; isMe: boolean; onChanged: () => void; voltar?: boolean };
+
+/** Perfil do atleta: foto, frase dos treinos com o gráfico de horas, esportes, recordes, galeria e respostas. */
+export function AthleteProfileView({ data, isMe, onChanged, voltar }: Props) {
+  const { width: win } = useWindowDimensions();
+  const colors = useColors();
+  const { profile: p, stats, sports, prompts, records, photos, groups, hours } = data;
   const [viewer, setViewer] = useState<number | null>(null);
+  const width = Math.min(win, 520);
   const badges = computeBadges(stats);
   const earned = badges.filter((b) => b.earned);
   const completeness = profileCompleteness(p, { sports: sports.length, prompts: prompts.length, photos: photos.length, records: records.length });
   const ig = normalizeInstagram(p.instagram);
-  const tile = (width - 4) / 3;
+  const restricted = p.visibility === 'groups' && !isMe && stats === null;
+  const treinos = hours.length;
+  const pico = horaPreferida(hours);
+  const dias = p.preferred_days.length === 7 ? 'todos os dias' : juntar(p.preferred_days.map((d) => WEEKDAYS[d].toLowerCase()));
+  const periodos = juntar(PERIODS.filter((x) => p.preferred_periods.includes(x.key)).map((x) => x.label.toLowerCase()));
 
   async function addGalleryPhoto() {
     try {
@@ -52,291 +63,266 @@ export function AthleteProfileView({ data, isMe, onChanged }: { data: AthletePro
     }
   }
 
-  async function changeCover() {
-    try {
-      const url = await pickAndUpload(p.id, 'covers', [16, 9]);
-      if (url) {
-        await supabase.from('profiles').update({ cover_url: url }).eq('id', p.id);
-        onChanged();
-      }
-    } catch (e) {
-      Alert.alert('Não foi possível trocar a capa', (e as Error).message);
-    }
-  }
+  const removerRecorde = (id: string, title: string) =>
+    Alert.alert('Remover recorde?', title, [
+      { text: 'Cancelar', style: 'cancel' },
+      {
+        text: 'Remover',
+        style: 'destructive',
+        onPress: () =>
+          deleteRecord(supabase, id)
+            .then(onChanged)
+            .catch((e) => Alert.alert('Não foi possível remover', (e as Error).message)),
+      },
+    ]);
 
   return (
-    <View>
-      {/* Capa + avatar */}
-      <Pressable disabled={!isMe} onPress={changeCover} accessibilityLabel={isMe ? 'Trocar foto de capa' : undefined}>
-        {p.cover_url ? (
-          <Image source={{ uri: p.cover_url }} style={{ width: '100%', height: 170 }} />
-        ) : (
-          <LinearGradient colors={[colors.quadra, colors.asfalto]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 170, justifyContent: 'flex-end', padding: 12 }}>
-            {isMe && <Txt style={{ color: 'rgba(255,255,255,0.8)', fontSize: 13, textAlign: 'right' }}>Toque para adicionar uma capa</Txt>}
-          </LinearGradient>
-        )}
-      </Pressable>
-      <View style={{ backgroundColor: colors.papel, paddingHorizontal: 16, paddingBottom: 16 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: -44 }}>
-          <View style={{ borderWidth: 4, borderColor: colors.papel, borderRadius: 52 }}>
-            <Avatar name={p.full_name} url={p.avatar_url} size={96} />
-          </View>
-          <View style={{ flexDirection: 'row', gap: 8, paddingBottom: 4 }}>
-            {isMe ? (
-              <Button small variant="ghost" label="Editar perfil" onPress={() => router.push('/perfil/editar')} />
-            ) : null}
-            <Button
-              small
-              variant="ghost"
-              label="Compartilhar"
-              onPress={() => Share.share({ message: `${p.full_name} no Partiu: ${SITE}/u/${p.username}` })}
-            />
-          </View>
-        </View>
-        <View style={{ gap: 2, marginTop: 10 }}>
-          <H size={30}>{p.full_name || 'Atleta'}</H>
-          <Txt muted>
-            @{p.username}
-            {p.pronouns ? ` · ${p.pronouns}` : ''}
-            {p.city ? ` · ${p.city}` : ''}
-          </Txt>
-        </View>
-        {p.tagline ? (
-          <Text style={{ fontFamily: fonts.display, fontSize: 22, color: colors.asfalto, marginTop: 10, lineHeight: 26 }}>“{p.tagline}”</Text>
-        ) : null}
-        {p.bio ? <Txt style={{ marginTop: 8 }}>{p.bio}</Txt> : null}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
-          {sports.map((s) => (
-            <Tag key={s.sport_id} label={`${s.sport?.emoji ?? ''} ${s.sport?.name ?? ''}${s.is_primary ? ' · principal' : ''}`} tone={s.is_primary ? 'green' : undefined} />
-          ))}
-        </View>
-        {(ig || p.strava_url) && (
-          <View style={{ flexDirection: 'row', gap: 14, marginTop: 12 }}>
-            {ig && (
-              <Pressable onPress={() => Linking.openURL(`https://instagram.com/${ig}`)}>
-                <Txt weight="semibold" style={{ color: colors.quadra }}>
-                  Instagram
-                </Txt>
-              </Pressable>
-            )}
-            {p.strava_url && (
-              <Pressable onPress={() => Linking.openURL(p.strava_url!)}>
-                <Txt weight="semibold" style={{ color: colors.quadra }}>
-                  Strava
-                </Txt>
-              </Pressable>
-            )}
-          </View>
-        )}
-      </View>
+    <View style={{ gap: 44, paddingBottom: 48 }}>
+      <SobreFoto>
+        <Topo data={data} isMe={isMe} voltar={voltar} />
+      </SobreFoto>
 
-      {/* Números */}
-      <View style={{ flexDirection: 'row', backgroundColor: colors.papel, paddingHorizontal: 16, paddingVertical: 14, borderTopWidth: 1, borderTopColor: colors.linha, gap: 8 }}>
-        <Stat value={Math.max(stats?.checkins_total ?? 0, stats?.events_going ?? 0)} label="treinos em grupo" />
-        <Stat value={stats?.week_streak ?? 0} label="semanas seguidas" accent={(stats?.week_streak ?? 0) > 0} />
-        <Stat value={stats?.groups ?? 0} label="grupos" />
-      </View>
+      {(p.bio || isMe || ig || p.strava_url) && (
+        <Section style={{ marginTop: -24 }}>
+          {p.bio ? <Txt size={17}>{p.bio}</Txt> : null}
+          {(ig || p.strava_url) && (
+            <View style={{ flexDirection: 'row', gap: 20 }}>
+              {ig && <TextButton label="Instagram" onPress={() => Linking.openURL(`https://instagram.com/${ig}`)} />}
+              {p.strava_url && <TextButton label="Strava" onPress={() => Linking.openURL(p.strava_url!)} />}
+            </View>
+          )}
+          {isMe && <Button label="Editar perfil" variant="outline" small onPress={() => router.push('/perfil/editar')} style={{ minHeight: 50 }} />}
+        </Section>
+      )}
 
       {isMe && completeness.score < 100 && (
-        <>
-          <Divider />
-          <Section title={`Seu perfil está ${completeness.score}% completo`}>
-            <ProgressBar value={completeness.score} />
-            <Txt muted style={{ fontSize: 14 }}>
-              Perfis completos recebem mais boas-vindas nos grupos. Falta: {completeness.missing.slice(0, 3).join(', ').toLowerCase()}.
-            </Txt>
-            <Button small variant="outline" label="Completar perfil" onPress={() => router.push('/perfil/editar')} style={{ alignSelf: 'flex-start' }} />
-          </Section>
-        </>
+        <Section>
+          <Txt weight="bold" size={17}>
+            Seu perfil está {completeness.score}% completo
+          </Txt>
+          <ProgressBar value={completeness.score} />
+          <Txt muted size={15}>
+            Falta: {completeness.missing.slice(0, 3).join(', ').toLowerCase()}.
+          </Txt>
+        </Section>
+      )}
+
+      {restricted && (
+        <Section>
+          <Txt muted>Recordes, fotos e números deste perfil aparecem só para quem treina nos mesmos grupos.</Txt>
+        </Section>
+      )}
+
+      {treinos > 0 ? (
+        <Section style={{ gap: 20 }}>
+          <H size={28}>
+            {`${treinos} treino${treinos === 1 ? '' : 's'} em turma${pico != null ? `, mais vezes às ${pico}h` : ''}`}
+          </H>
+          <GraficoHoras hours={hours} />
+        </Section>
+      ) : isMe ? (
+        <Section>
+          <H size={28}>Seus horários de treino vão aparecer aqui</H>
+          <Txt muted>Confirme presença nos encontros e o gráfico se forma sozinho.</Txt>
+        </Section>
+      ) : null}
+
+      {(sports.length > 0 || dias || periodos) && (
+        <Section title="Esportes" style={{ gap: 18 }}>
+          {sports.map((s) => (
+            <View key={s.sport_id} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+              <SportIcon slug={s.sport?.slug} size={30} />
+              <Txt weight="bold" size={17} style={{ flex: 1 }}>
+                {s.sport?.name}
+              </Txt>
+              <Txt muted size={15}>
+                {s.since_year ? `desde ${s.since_year}` : LEVEL_LABELS[s.level].toLowerCase()}
+              </Txt>
+            </View>
+          ))}
+          {dias || periodos ? <Txt muted size={15}>{`Costuma treinar ${[dias, periodos && `de ${periodos}`].filter(Boolean).join(', ')}.`}</Txt> : null}
+        </Section>
       )}
 
       {p.current_goal ? (
-        <>
-          <Divider />
-          <Section title="Meta atual">
-            <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-              <Text style={{ fontSize: 28 }}>🎯</Text>
-              <Txt weight="semibold" style={{ flex: 1, fontSize: 17 }}>
-                {p.current_goal}
-              </Txt>
-            </View>
-          </Section>
-        </>
+        <Section title="Meta atual">
+          <H size={28}>{p.current_goal}</H>
+        </Section>
       ) : null}
 
-      {/* Troféus */}
-      <Divider />
-      <Section title="Troféus" action={`${earned.length} de ${badges.length}`}>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-          {badges.map((b) => (
-            <View key={b.key} accessibilityLabel={`${b.title}: ${b.earned ? 'conquistado' : 'ainda não conquistado'}. ${b.description}`} style={{ width: (width - 32 - 30) / 4, alignItems: 'center', gap: 4, opacity: b.earned ? 1 : 0.35 }}>
-              <View style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: b.earned ? colors.faixaClaro : colors.concreto, borderWidth: b.earned ? 2 : 0, borderColor: colors.faixa, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ fontSize: 24 }}>{b.emoji}</Text>
-              </View>
-              <Txt style={{ fontSize: 11, lineHeight: 13, textAlign: 'center' }} numberOfLines={2}>
-                {b.title}
+      {(records.length > 0 || isMe) && (
+        <Section title="Recordes" action={isMe ? 'Adicionar' : undefined} onAction={() => router.push('/perfil/recorde')} style={{ gap: 20 }}>
+          {records.length === 0 && <Txt muted>Registre seu melhor tempo, a maior distância ou uma conquista.</Txt>}
+          {records.map((r) => {
+            const value = formatRecordValue(r);
+            const pace = paceFor(r.title, r.value_seconds);
+            const sub = [r.event_name, r.achieved_on ? monthYear.format(new Date(r.achieved_on + 'T12:00:00')) : null, pace].filter(Boolean).join(', ');
+            return (
+              <Pressable
+                key={r.id}
+                disabled={!isMe}
+                onLongPress={() => removerRecorde(r.id, r.title)}
+                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16, opacity: pressed ? 0.6 : 1 })}
+              >
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Txt weight="bold" size={17}>
+                    {r.title}
+                  </Txt>
+                  {sub ? (
+                    <Txt muted size={14}>
+                      {sub}
+                    </Txt>
+                  ) : null}
+                </View>
+                {value ? <Numero size={value.length > 7 ? 32 : 44}>{value}</Numero> : <Icon name="flag" size={28} />}
+              </Pressable>
+            );
+          })}
+          {isMe && records.length > 0 && (
+            <Txt muted size={14}>
+              Toque e segure um recorde para remover.
+            </Txt>
+          )}
+        </Section>
+      )}
+
+      {(photos.length > 0 || isMe) && (
+        <Section title="Galeria" action={isMe && photos.length < 12 ? 'Adicionar' : undefined} onAction={addGalleryPhoto}>
+          {photos.length === 0 ? (
+            <Txt muted>Mostre seus treinos, provas e lugares favoritos.</Txt>
+          ) : (
+            <View style={{ flexDirection: 'row', gap: 6, marginHorizontal: -GUTTER }}>
+              {[0, 1].map((col) => (
+                <View key={col} style={{ flex: 1, gap: 6 }}>
+                  {photos.map((ph, i) =>
+                    i % 2 === col ? (
+                      <Pressable key={ph.id} onPress={() => setViewer(i)} accessibilityRole="imagebutton" accessibilityLabel={ph.caption ?? `Foto ${i + 1}`}>
+                        <Image source={{ uri: ph.url }} style={{ width: '100%', height: (width / 2) * ((i + (i >> 1)) % 2 ? 0.8 : 1.3) }} />
+                      </Pressable>
+                    ) : null,
+                  )}
+                </View>
+              ))}
+            </View>
+          )}
+        </Section>
+      )}
+
+      {prompts.length > 0 && (
+        <Section title="Como é treinar comigo" style={{ gap: 24 }}>
+          {prompts.map((q) => (
+            <View key={q.id} style={{ gap: 6 }}>
+              <Txt muted size={15}>
+                {promptLabel(q.prompt_key)}
+              </Txt>
+              <Txt weight="semibold" size={22} style={{ lineHeight: 28, letterSpacing: -0.2 }}>
+                {q.answer}
               </Txt>
             </View>
           ))}
-        </View>
-      </Section>
-
-      {/* Recordes */}
-      <Divider />
-      <Section title="Recordes e conquistas" action={isMe ? 'Adicionar' : undefined} onAction={() => router.push('/perfil/recorde')}>
-        {records.length === 0 && (
-          <Txt muted>{isMe ? 'Registre seu melhor 5 km, seu maior pedal ou aquela prova inesquecível.' : 'Nenhum recorde registrado ainda.'}</Txt>
-        )}
-        {records.map((r) => {
-          const value = formatRecordValue(r);
-          const pace = r.kind === 'time' ? paceFor(r.title, r.value_seconds) : '';
-          return (
-            <Pressable
-              key={r.id}
-              disabled={!isMe}
-              onLongPress={() =>
-                Alert.alert('Remover recorde?', r.title, [
-                  { text: 'Cancelar', style: 'cancel' },
-                  { text: 'Remover', style: 'destructive', onPress: () => deleteRecord(supabase, r.id).then(onChanged) },
-                ])
-              }
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, borderTopWidth: 1, borderTopColor: colors.linha }}
-            >
-              <Text style={{ fontSize: 26 }}>{r.kind === 'milestone' ? '🏁' : r.sport?.emoji ?? '⏱️'}</Text>
-              <View style={{ flex: 1 }}>
-                <Txt weight="bold">
-                  {r.title}
-                  {r.featured ? '  ⭐' : ''}
-                </Txt>
-                <Txt muted style={{ fontSize: 13 }} numberOfLines={1}>
-                  {[r.event_name, r.achieved_on ? monthYear.format(new Date(r.achieved_on + 'T12:00:00')) : null].filter(Boolean).join(' · ')}
-                </Txt>
-              </View>
-              {value ? (
-                <View style={{ alignItems: 'flex-end' }}>
-                  <Text style={{ fontFamily: fonts.displayHeavy, fontSize: 24, color: colors.asfalto }}>{value}</Text>
-                  {pace ? <Txt muted style={{ fontSize: 12 }}>{pace}</Txt> : null}
-                </View>
-              ) : null}
-            </Pressable>
-          );
-        })}
-        {isMe && records.length > 0 && (
-          <Txt muted style={{ fontSize: 12 }}>
-            Toque e segure um recorde para remover.
-          </Txt>
-        )}
-      </Section>
-
-      {/* Galeria */}
-      <Divider />
-      <Section title="Fotos" action={isMe && photos.length < 12 ? 'Adicionar' : undefined} onAction={addGalleryPhoto}>
-        {photos.length === 0 ? (
-          <Txt muted>
-            {isMe ? 'Mostre seus treinos, provas e lugares favoritos.' : 'Nenhuma foto ainda.'}
-          </Txt>
-        ) : (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 2, marginHorizontal: -16 }}>
-            {photos.map((ph, i) => (
-              <Pressable key={ph.id} onPress={() => setViewer(i)} accessibilityLabel={ph.caption ?? `Foto ${i + 1}`}>
-                <Image source={{ uri: ph.url }} style={{ width: tile, height: tile * 1.25 }} />
-              </Pressable>
-            ))}
-          </View>
-        )}
-      </Section>
-
-      {/* Perguntas */}
-      {prompts.length > 0 && (
-        <>
-          <Divider />
-          <Section title="Sobre mim">
-            {prompts.map((q) => (
-              <View key={q.id} style={{ borderRadius: radius.md, backgroundColor: colors.concreto, padding: 14, gap: 4 }}>
-                <Txt muted weight="semibold" style={{ fontSize: 14 }}>
-                  {promptLabel(q.prompt_key)}
-                </Txt>
-                <Text style={{ fontFamily: fonts.display, fontSize: 22, lineHeight: 26, color: colors.asfalto }}>{q.answer}</Text>
-              </View>
-            ))}
-          </Section>
-        </>
+        </Section>
       )}
 
-      {/* Esportes em detalhe e rotina */}
-      {(sports.length > 0 || p.preferred_days.length > 0) && (
-        <>
-          <Divider />
-          <Section title="Como treino">
-            {sports.map((s) => (
-              <View key={s.sport_id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Txt weight="semibold">
-                  {s.sport?.emoji} {s.sport?.name}
+      {earned.length > 0 && (
+        <Section title="Conquistas" style={{ gap: 18 }}>
+          {earned.map((b) => (
+            <View key={b.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+              <Icon name={b.icon} size={30} />
+              <View style={{ flex: 1 }}>
+                <Txt weight="bold" size={17}>
+                  {b.title}
                 </Txt>
-                <Txt muted style={{ fontSize: 14 }}>
-                  {LEVEL_LABELS[s.level]}
-                  {s.since_year ? ` · desde ${s.since_year}` : ''}
+                <Txt muted size={14}>
+                  {b.description}
                 </Txt>
               </View>
-            ))}
-            {p.preferred_days.length > 0 && (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
-                {WEEKDAYS_SHORT.map((d, i) => (
-                  <Chip key={d} label={d} active={p.preferred_days.includes(i)} />
-                ))}
-              </View>
-            )}
-            {p.preferred_periods.length > 0 && (
-              <Txt muted style={{ fontSize: 14 }}>
-                Prefere treinar de {PERIODS.filter((x) => p.preferred_periods.includes(x.key)).map((x) => x.label.toLowerCase()).join(', ')}.
-              </Txt>
-            )}
-          </Section>
-        </>
+            </View>
+          ))}
+        </Section>
       )}
 
       {groups.length > 0 && (
-        <>
-          <Divider />
-          <Section title="Grupos">
-            {groups.map((g) => (
-              <Link key={g.id} href={`/g/${g.slug}`} asChild>
-                <Pressable style={{ flexDirection: 'row', gap: 10, alignItems: 'center', paddingVertical: 4 }}>
-                  <Text style={{ fontSize: 22 }}>{g.sport?.emoji}</Text>
-                  <Txt weight="semibold">{g.name}</Txt>
-                </Pressable>
-              </Link>
-            ))}
-          </Section>
-        </>
+        <Section title="Grupos" style={{ gap: 6 }}>
+          {groups.map((g) => (
+              <Pressable key={g.id} accessibilityRole="link" onPress={() => router.push(`/g/${g.slug}`)} style={({ pressed }) => ({ flexDirection: 'row', gap: 14, alignItems: 'center', minHeight: 48, opacity: pressed ? 0.6 : 1 })}>
+                <SportIcon slug={g.sport?.slug} size={26} />
+                <Txt weight="semibold" size={17} style={{ flex: 1 }}>
+                  {g.name}
+                </Txt>
+                <Icon name="caret-right" size={18} color={colors.apoio} />
+              </Pressable>
+          ))}
+        </Section>
       )}
 
-      <View style={{ height: 32 }} />
-
-      {/* Visualizador de foto */}
       <Modal visible={viewer !== null} transparent animationType="fade" onRequestClose={() => setViewer(null)}>
-        <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', justifyContent: 'center' }} onPress={() => setViewer(null)}>
-          {viewer !== null && photos[viewer] && (
-            <View style={{ gap: 12 }}>
-              <Image source={{ uri: photos[viewer].url }} style={{ width, height: width * 1.25 }} resizeMode="contain" />
-              {photos[viewer].caption ? <Txt style={{ color: '#fff', textAlign: 'center' }}>{photos[viewer].caption}</Txt> : null}
-              {isMe && (
-                <Button
-                  small
-                  variant="danger"
-                  label="Remover foto"
-                  style={{ alignSelf: 'center' }}
-                  onPress={() => {
-                    const id = photos[viewer].id;
-                    setViewer(null);
-                    deletePhoto(supabase, id).then(onChanged);
-                  }}
-                />
-              )}
-            </View>
-          )}
-        </Pressable>
+        <SobreFoto>
+          <Pressable accessibilityLabel="Fechar foto" style={{ flex: 1, backgroundColor: 'rgba(13,16,20,0.96)', justifyContent: 'center', alignItems: 'center' }} onPress={() => setViewer(null)}>
+            {viewer !== null && photos[viewer] && (
+              <View style={{ gap: 16 }}>
+                <Image source={{ uri: photos[viewer].url }} style={{ width, height: width * 1.25 }} resizeMode="contain" />
+                {photos[viewer].caption ? <Txt style={{ textAlign: 'center' }}>{photos[viewer].caption}</Txt> : null}
+                {isMe && (
+                  <Button
+                    small
+                    variant="danger"
+                    label="Remover foto"
+                    style={{ alignSelf: 'center' }}
+                    onPress={() => {
+                      const id = photos[viewer].id;
+                      Alert.alert('Remover foto?', undefined, [
+                        { text: 'Cancelar', style: 'cancel' },
+                        {
+                          text: 'Remover',
+                          style: 'destructive',
+                          onPress: () => {
+                            setViewer(null);
+                            deletePhoto(supabase, id)
+                              .then(onChanged)
+                              .catch((e) => Alert.alert('Não foi possível remover', (e as Error).message));
+                          },
+                        },
+                      ]);
+                    }}
+                  />
+                )}
+              </View>
+            )}
+          </Pressable>
+        </SobreFoto>
       </Modal>
+    </View>
+  );
+}
+
+function Topo({ data: { profile: p, hours }, isMe, voltar }: Pick<Props, 'data' | 'isMe' | 'voltar'>) {
+  const insets = useSafeAreaInsets();
+  const nome = p.full_name || 'Atleta';
+  // sem foto própria, a capa é a luz em que a pessoa mais treina
+  const luz = hours.length ? luzDaHora(horaPreferida(hours) ?? hours[0]) : 'entardecer';
+  const foto = p.cover_url ?? p.avatar_url;
+  return (
+    <View style={{ backgroundColor: '#0D1014', minHeight: 520, justifyContent: 'space-between', paddingBottom: 24 }}>
+      <Image source={foto ? { uri: foto } : fotos[luz]} accessibilityLabel={foto ? `Foto de ${nome}` : undefined} resizeMode="cover" style={{ position: 'absolute', left: 0, right: 0, top: 0, width: '100%', height: 470 }} />
+      <LinearGradient pointerEvents="none" colors={['rgba(13,16,20,0.5)', 'rgba(13,16,20,0)']} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 120 }} />
+      <LinearGradient
+        pointerEvents="none"
+        colors={['rgba(13,16,20,0)', 'rgba(13,16,20,0.85)', '#0D1014']}
+        locations={[0, 0.62, 0.96]}
+        style={{ position: 'absolute', left: 0, right: 0, top: 220, height: 252 }}
+      />
+      <View style={{ flexDirection: 'row', justifyContent: voltar ? 'space-between' : 'flex-end', paddingHorizontal: 12, paddingTop: insets.top + 6 }}>
+        {voltar && <IconButton sobreFoto icon="caret-left" label="Voltar" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />}
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <IconButton sobreFoto icon="export" label="Compartilhar perfil" onPress={() => Share.share({ message: `${nome} no Partiu: ${SITE}/u/${p.username}` })} />
+          {isMe && <IconButton sobreFoto icon="gear-six" label="Ajustes" onPress={() => router.push('/ajustes')} />}
+        </View>
+      </View>
+      <View style={{ paddingHorizontal: GUTTER, gap: 8 }}>
+        <H size={nome.length > 16 ? 38 : 46}>{nome}</H>
+        <Txt style={{ color: '#C3C8CE' }}>{[`@${p.username}`, p.pronouns, p.city].filter(Boolean).join(', ')}</Txt>
+        {p.tagline ? <Txt size={17}>{p.tagline}</Txt> : null}
+      </View>
     </View>
   );
 }

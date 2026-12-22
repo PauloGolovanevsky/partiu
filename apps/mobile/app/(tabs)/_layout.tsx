@@ -1,56 +1,42 @@
 import { Tabs } from 'expo-router';
-import { Platform, View } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, fonts } from '../../src/theme';
-
-type IconName = React.ComponentProps<typeof Ionicons>['name'];
+import { Platform } from 'react-native';
+import type { IconName } from '@partiu/shared';
+import { Icon } from '../../src/components/Icon';
+import { fonts, useColors } from '../../src/theme';
 
 const icon =
-  (name: IconName, active: IconName) =>
-  ({ color, size, focused }: { color: unknown; size: number; focused: boolean }) => (
-    <Ionicons name={focused ? active : name} color={(color as string) ?? undefined} size={size} />
-  );
+  (name: 'house' | 'compass' | 'plus' | 'users-three' | 'user') =>
+  ({ color, focused }: { color: unknown; focused: boolean }) => <Icon name={(focused && name !== 'plus' ? `${name}-fill` : name) as IconName} color={color as string} size={24} />;
 
-/** Navegação em 5 abas, com a ação de criar no centro (padrão dos apps de esporte). */
+/** Navegação em 5 abas, com a ação de criar no centro. */
 export default function TabsLayout() {
+  const colors = useColors();
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: colors.quadra,
-        tabBarInactiveTintColor: colors.meioFio,
-        tabBarLabelStyle: { fontFamily: fonts.semibold, fontSize: 11 },
+        tabBarActiveTintColor: colors.texto,
+        tabBarInactiveTintColor: colors.apoio,
+        tabBarLabelStyle: { fontFamily: fonts.semibold, fontSize: 12, lineHeight: 16 },
         tabBarStyle: {
-          backgroundColor: colors.papel,
+          backgroundColor: colors.fundo,
           borderTopColor: colors.linha,
+          elevation: 0,
           // no navegador a altura padrão corta o texto das abas
-          ...(Platform.OS === 'web' ? { height: 68, paddingBottom: 10 } : null),
+          ...(Platform.OS === 'web' ? { height: 76, paddingTop: 8, paddingBottom: 12 } : null),
         },
-        headerStyle: { backgroundColor: colors.papel },
-        headerTitleStyle: { fontFamily: fonts.display, fontSize: 24 },
+        headerStyle: { backgroundColor: colors.fundo },
+        headerTitleStyle: { fontFamily: fonts.titulo, fontSize: 28, letterSpacing: -0.6, color: colors.texto },
         headerTitleAlign: 'left',
+        headerTitleContainerStyle: { marginLeft: 24 },
         headerShadowVisible: false,
-        sceneStyle: { backgroundColor: colors.concreto },
+        sceneStyle: { backgroundColor: colors.fundo },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Início', headerShown: false, tabBarIcon: icon('home-outline', 'home') }} />
-      <Tabs.Screen name="explorar" options={{ title: 'Explorar', headerShown: false, tabBarIcon: icon('compass-outline', 'compass') }} />
-      <Tabs.Screen
-        name="criar"
-        options={{
-          title: 'Criar',
-          headerTitle: 'Cadastrar grupo',
-          tabBarLabel: () => null,
-          tabBarAccessibilityLabel: 'Criar grupo',
-          tabBarIcon: () => (
-            <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: colors.quadra, alignItems: 'center', justifyContent: 'center', marginTop: 8 }}>
-              <Ionicons name="add" size={28} color="#fff" />
-            </View>
-          ),
-        }}
-      />
-      <Tabs.Screen name="grupos" options={{ title: 'Grupos', headerTitle: 'Meus grupos', tabBarIcon: icon('people-outline', 'people') }} />
-      <Tabs.Screen name="voce" options={{ title: 'Você', headerShown: false, tabBarIcon: icon('person-circle-outline', 'person-circle') }} />
-      <Tabs.Screen name="agenda" options={{ href: null, headerTitle: 'Minha agenda' }} />
+      <Tabs.Screen name="index" options={{ title: 'Início', headerShown: false, tabBarIcon: icon('house') }} />
+      <Tabs.Screen name="explorar" options={{ title: 'Explorar', headerShown: false, tabBarIcon: icon('compass') }} />
+      <Tabs.Screen name="criar" options={{ title: 'Criar', headerTitle: 'Criar grupo', tabBarIcon: icon('plus') }} />
+      <Tabs.Screen name="grupos" options={{ title: 'Grupos', headerTitle: 'Seus grupos', tabBarIcon: icon('users-three') }} />
+      <Tabs.Screen name="voce" options={{ title: 'Você', headerShown: false, tabBarIcon: icon('user') }} />
     </Tabs>
   );
 }

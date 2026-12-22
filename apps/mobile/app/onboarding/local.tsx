@@ -1,12 +1,11 @@
 import { useState } from 'react';
-import { Text, View } from 'react-native';
 import { router } from 'expo-router';
 import * as Location from 'expo-location';
 import { useAuth } from '../../src/lib/auth';
 import { supabase } from '../../src/lib/supabase';
 import { OnboardingFrame } from '../../src/components/OnboardingFrame';
+import { Icon } from '../../src/components/Icon';
 import { Button, ErrorText, Field, Notice, Txt } from '../../src/components/ui';
-import { colors } from '../../src/theme';
 
 /**
  * Etapa 4: localização. Explica o porquê ANTES do pedido do sistema
@@ -43,24 +42,15 @@ export default function StepLocal() {
   }
 
   return (
-    <OnboardingFrame step={4} title="Onde você treina?" cta="Continuar" onNext={next} busy={busy} disabled={!city.trim()}>
-      <View style={{ alignItems: 'center', paddingVertical: 12, gap: 8 }}>
-        <Text style={{ fontSize: 64 }}>📍</Text>
-        <Txt style={{ fontSize: 17, lineHeight: 24, textAlign: 'center' }}>
-          Usamos sua localização só para mostrar grupos e treinos perto de você. Ela não aparece no seu perfil.
-        </Txt>
-      </View>
-      {status !== 'ok' && <Button label={status === 'loading' ? 'Localizando…' : 'Permitir localização'} onPress={allow} disabled={status === 'loading'} />}
+    <OnboardingFrame step={4} title="Onde você treina?" subtitle="Usamos sua localização só para mostrar grupos e treinos por perto. Ela não aparece no seu perfil." cta="Continuar" onNext={next} busy={busy} disabled={!city.trim()}>
+      {status !== 'ok' && <Button label={status === 'loading' ? 'Localizando…' : 'Usar minha localização'} variant="outline" icon={<Icon name="navigation-arrow" size={20} />} onPress={allow} disabled={status === 'loading'} />}
       {status === 'ok' && <Notice>Localização ativada.</Notice>}
       {status === 'denied' && (
-        <Txt muted style={{ fontSize: 14 }}>
+        <Txt muted size={15}>
           Sem problema. Informe sua cidade abaixo; você pode ativar a localização depois nos ajustes do celular.
         </Txt>
       )}
-      <Field label="Cidade" value={city} onChangeText={setCity} placeholder="Ex.: Curitiba" autoComplete="postal-address-locality" />
-      <Txt muted style={{ fontSize: 13, color: colors.meioFio }}>
-        A cidade aparece no seu perfil.
-      </Txt>
+      <Field label="Cidade" value={city} onChangeText={setCity} placeholder="Ex.: Curitiba" autoComplete="postal-address-locality" hint="A cidade aparece no seu perfil." />
       <ErrorText>{error}</ErrorText>
     </OnboardingFrame>
   );

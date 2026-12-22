@@ -1,22 +1,20 @@
 import { Stack } from 'expo-router';
-import { colors, fonts } from '../../src/theme';
+import { useColors } from '../../src/theme';
 
 export default function AuthLayout() {
+  const colors = useColors();
   return (
     <Stack
       screenOptions={{
+        headerShown: false,
         headerShadowVisible: false,
-        headerStyle: { backgroundColor: colors.papel },
-        headerTitleStyle: { fontFamily: fonts.display, fontSize: 20 },
-        headerTintColor: colors.asfalto,
+        headerStyle: { backgroundColor: colors.fundo },
+        headerTintColor: colors.texto,
         headerBackTitle: 'Voltar',
-        contentStyle: { backgroundColor: colors.papel },
+        contentStyle: { backgroundColor: colors.fundo },
       }}
     >
-      <Stack.Screen name="bem-vindo" options={{ headerShown: false }} />
-      <Stack.Screen name="cadastro" options={{ title: '' }} />
-      <Stack.Screen name="entrar" options={{ title: '' }} />
-      <Stack.Screen name="email" options={{ title: '' }} />
+      <Stack.Screen name="email" options={{ headerShown: true, title: '' }} />
     </Stack>
   );
 }
