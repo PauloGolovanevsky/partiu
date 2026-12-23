@@ -1,13 +1,18 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { friendlyError } from '@partiu/shared';
-import { supabaseBrowser } from '@/lib/supabase';
+import { socialProviders, supabaseBrowser } from '@/lib/supabase';
 import { ErrorText } from '@/components/ui';
 
 type Mode = 'entrar' | 'cadastrar';
 type Step = 'escolha' | 'senha' | 'codigo' | 'recuperar';
+
+const ERROS: Record<string, string> = {
+  link: 'O link expirou ou já foi usado. Tente de novo.',
+  cancelado: 'Você cancelou o login. Tente de novo ou use seu e-mail.',
+};
 
 function authError(msg: string) {
   if (/provider is not enabled|Unsupported provider/i.test(msg)) return 'Esse método de login ainda não foi ativado. Use o e-mail por enquanto.';
@@ -28,9 +33,15 @@ export function AuthForm() {
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(params.get('erro') === 'link' ? 'O link expirou ou já foi usado. Tente de novo.' : '');
+  const [error, setError] = useState(ERROS[params.get('erro') ?? ''] ?? '');
   const [notice, setNotice] = useState('');
+  // só mostra o que está ativado no Supabase; sem resposta, fica o Google
+  const [ativos, setAtivos] = useState({ google: true, apple: false });
   const sb = supabaseBrowser();
+
+  useEffect(() => {
+    socialProviders().then(setAtivos).catch(() => {});
+  }, []);
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
   const callback = `${origin}/auth/callback?next=${encodeURIComponent(next)}`;
 
@@ -117,15 +128,21 @@ export function AuthForm() {
 
       {step === 'escolha' && (
         <div className="mt-6 flex flex-col gap-3">
-          <button type="button" onClick={() => social('google')} disabled={busy} className="btn btn-primary w-full">
-            <GoogleMark /> Continuar com Google
-          </button>
-          <button type="button" onClick={() => social('apple')} disabled={busy} className="btn btn-primary w-full">
-            <AppleMark /> Continuar com Apple
-          </button>
-          <div className="my-2 flex items-center gap-3 text-sm text-apoio">
-            <span className="h-px flex-1 bg-linha" /> ou com e-mail <span className="h-px flex-1 bg-linha" />
-          </div>
+          {ativos.google && (
+            <button type="button" onClick={() => social('google')} disabled={busy} className="btn btn-primary w-full">
+              <GoogleMark /> Continuar com Google
+            </button>
+          )}
+          {ativos.apple && (
+            <button type="button" onClick={() => social('apple')} disabled={busy} className="btn btn-primary w-full">
+              <AppleMark /> Continuar com Apple
+            </button>
+          )}
+          {(ativos.google || ativos.apple) && (
+            <div className="my-2 flex items-center gap-3 text-sm text-apoio">
+              <span className="h-px flex-1 bg-linha" /> ou com e-mail <span className="h-px flex-1 bg-linha" />
+            </div>
+          )}
           <label className="field">
             <span>E-mail</span>
             <input className="input" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />

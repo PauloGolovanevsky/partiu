@@ -413,3 +413,13 @@ export async function getTrainingHours(sb: DB, userId: string): Promise<number[]
   const rows = unwrap(res) as unknown as { event: { starts_at: string } }[];
   return rows.map((r) => hourOf(r.event.starts_at));
 }
+
+export type SocialProvider = 'google' | 'apple';
+
+/** Métodos de login social ativados no painel do Supabase. Os botões seguem esta lista. */
+export async function getSocialProviders(url: string, key: string): Promise<Record<SocialProvider, boolean>> {
+  const res = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: key } });
+  if (!res.ok) throw new Error('Não foi possível consultar os métodos de login.');
+  const { external } = (await res.json()) as { external?: Partial<Record<SocialProvider, boolean>> };
+  return { google: !!external?.google, apple: !!external?.apple };
+}

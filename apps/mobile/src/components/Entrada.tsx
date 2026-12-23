@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, Linking, ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../lib/auth';
+import { socialProviders } from '../lib/supabase';
 import { signInWithAppleNative, signInWithProvider } from '../lib/socialAuth';
 import { GUTTER, SobreFoto, fotos, useBarraClara, useColors } from '../theme';
 import { Icon, Wordmark } from './Icon';
@@ -27,6 +28,12 @@ function Conteudo({ voltar }: { voltar?: boolean }) {
   const { setGuest } = useAuth();
   const [busy, setBusy] = useState<null | 'google' | 'apple'>(null);
   const [error, setError] = useState('');
+  // só mostra o que está ativado no Supabase; sem resposta, fica o Google
+  const [ativos, setAtivos] = useState({ google: true, apple: false });
+
+  useEffect(() => {
+    socialProviders().then(setAtivos).catch(() => {});
+  }, []);
 
   async function run(p: 'google' | 'apple') {
     setBusy(p);
@@ -34,9 +41,10 @@ function Conteudo({ voltar }: { voltar?: boolean }) {
     try {
       const r = p === 'apple' ? await signInWithAppleNative() : await signInWithProvider('google');
       if (r === 'ok') router.replace('/');
+      if (r === 'redirect') return; // a página já está indo para o Google
+      setBusy(null);
     } catch (e) {
       setError((e as Error).message);
-    } finally {
       setBusy(null);
     }
   }
@@ -72,9 +80,9 @@ function Conteudo({ voltar }: { voltar?: boolean }) {
             </Txt>
           </View>
           <View style={{ gap: 10 }}>
-            <Button label={busy === 'google' ? 'Abrindo o Google…' : 'Continuar com Google'} icon={<GoogleLogo />} onPress={() => run('google')} disabled={!!busy} />
-            <Button label={busy === 'apple' ? 'Abrindo a Apple…' : 'Continuar com Apple'} icon={<Icon name="apple-logo-fill" size={21} color={colors.sobreAcao} />} onPress={() => run('apple')} disabled={!!busy} />
-            <Button label="Usar e-mail" variant="outline" onPress={() => router.push('/email')} />
+            {ativos.google && <Button label={busy === 'google' ? 'Abrindo o Google…' : 'Continuar com Google'} icon={<GoogleLogo />} onPress={() => run('google')} disabled={!!busy} />}
+            {ativos.apple && <Button label={busy === 'apple' ? 'Abrindo a Apple…' : 'Continuar com Apple'} icon={<Icon name="apple-logo-fill" size={21} color={colors.sobreAcao} />} onPress={() => run('apple')} disabled={!!busy} />}
+            <Button label="Usar e-mail" variant={ativos.google || ativos.apple ? 'outline' : 'primary'} onPress={() => router.push('/email')} />
             <ErrorText>{error}</ErrorText>
           </View>
           <Txt muted size={13} style={{ textAlign: 'center' }}>
