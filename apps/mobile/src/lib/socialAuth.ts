@@ -14,8 +14,17 @@ export const authRedirect = Linking.createURL('auth/callback');
 /**
  * Login com Google (ou Apple no Android) pelo navegador seguro do sistema, com PKCE.
  * Funciona no Expo Go e em builds de produção, usando só o client "Web" do Google configurado no Supabase.
+ * No navegador a página inteira vai ao Google e volta em /auth/callback: janelas separadas são bloqueadas no Safari.
  */
-export async function signInWithProvider(provider: 'google' | 'apple'): Promise<'ok' | 'cancel'> {
+export async function signInWithProvider(provider: 'google' | 'apple'): Promise<'ok' | 'cancel' | 'redirect'> {
+  if (Platform.OS === 'web') {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider,
+      options: { redirectTo: `${window.location.origin}/auth/callback`, queryParams: provider === 'google' ? { prompt: 'select_account' } : undefined },
+    });
+    if (error) throw new Error(friendlyAuthError(error.message));
+    return 'redirect';
+  }
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider,
     options: {
@@ -37,7 +46,7 @@ export async function signInWithProvider(provider: 'google' | 'apple'): Promise<
 }
 
 /** "Entrar com Apple" nativo no iOS (exigência da App Store quando há login com Google). */
-export async function signInWithAppleNative(): Promise<'ok' | 'cancel'> {
+export async function signInWithAppleNative(): Promise<'ok' | 'cancel' | 'redirect'> {
   if (Platform.OS !== 'ios') return signInWithProvider('apple');
   const rawNonce = Crypto.randomUUID();
   const hashedNonce = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, rawNonce);
@@ -57,11 +66,6 @@ export async function signInWithAppleNative(): Promise<'ok' | 'cancel'> {
     if ((e as { code?: string }).code === 'ERR_REQUEST_CANCELED') return 'cancel';
     throw e;
   }
-}
-
-export async function appleAvailable(): Promise<boolean> {
-  if (Platform.OS !== 'ios') return false;
-  return AppleAuthentication.isAvailableAsync().catch(() => false);
 }
 
 /** Código de 6 dígitos por e-mail (login sem senha). */
